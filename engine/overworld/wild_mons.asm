@@ -30,10 +30,12 @@ LoadWildDataCommon::
 	ld a, [hli]
 	ld [wWaterRate], a
 	and a
-	ret z   ; if no water data, no need to load it
+	jr z, .done   ; if no water data, no need to load it
 	ld de, wWaterMons  ; otherwise, load surfing data
 	ld bc, WILDDATA_LENGTH - 1
 	rst _CopyData
+.done
+	callfar RandoRemapWildData ; PureRGBnote: ADDED: randomizer mode
 	ret
 
 FindWaterLocations:
@@ -47,6 +49,18 @@ FindGrassCaveLocations:
 ; input b = grass or water (0 = grass, 1 = water)
 ; now it will only find either grass or water locations into wBuffer, not both.
 FindWildLocationsOfMon:
+; The tables searched below are the rom's,
+; so look for the species this seed replaced rather than the one on the page.
+	ld a, [wPokedexNum]
+	push af
+	push bc
+	callfar RandoUnmapPokedexNum ; PureRGBnote: ADDED: randomizer mode
+	pop bc
+	call .search
+	pop af
+	ld [wPokedexNum], a
+	ret
+.search
 	ld hl, WildDataPointers
 	ld de, wBuffer
 	ld c, 0
