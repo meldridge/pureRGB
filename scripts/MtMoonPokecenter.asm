@@ -72,7 +72,7 @@ MtMoonPokecenterMagikarpSalesmanText:
 	rst TextScriptEnd
 
 .IGotADealText
-	text_far_end _MtMoonPokecenterMagikarpSalesmanIGotADealText
+	text_far_end RandoMagikarpOfferText ; PureRGBnote: ADDED: randomizer mode
 
 .NoText
 	text_far_end _MtMoonPokecenterMagikarpSalesmanNoText

@@ -316,7 +316,7 @@ FightingDojoHitmonleePokeBallText:
 	rst TextScriptEnd
 
 .Text:
-	text_far_end _FightingDojoHitmonleePokeBallText ; PureRGBnote: ADDED: randomizer mode
+	text_far_end RandoHitmonleeOfferText ; PureRGBnote: ADDED: randomizer mode
 
 FightingDojoHitmonchanPokeBallText:
 	text_asm
@@ -354,7 +354,7 @@ FightingDojoHitmonchanPokeBallText:
 	rst TextScriptEnd
 
 .Text:
-	text_far_end _FightingDojoHitmonchanPokeBallText ; PureRGBnote: ADDED: randomizer mode
+	text_far_end RandoHitmonchanOfferText ; PureRGBnote: ADDED: randomizer mode
 .movement
 	db NPC_MOVEMENT_LEFT
 	db NPC_MOVEMENT_UP

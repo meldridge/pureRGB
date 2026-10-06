@@ -312,7 +312,7 @@ SilphCo7FSilphWorkerM1Text:
 	text_far_end _SilphCo7FSilphWorkerM1HaveThisPokemonText
 
 .LaprasDescriptionText
-	text_far_end _SilphCo7FSilphWorkerM1LaprasDescriptionText
+	text_far_end RandoLaprasDescriptionText ; PureRGBnote: ADDED: randomizer mode
 
 .IsOurPresidentOkText
 	text_far_end _SilphCo7FSilphWorkerM1IsOurPresidentOkText
@@ -321,7 +321,7 @@ SilphCo7FSilphWorkerM1Text:
 	text_far_end _SilphCo7FSilphWorkerM1SavedText
 
 .LaprasGuyAlreadyText
-	text_far_end _LaprasGuySilphCoAlreadyText
+	text_far_end RandoLaprasAlreadyText ; PureRGBnote: ADDED: randomizer mode
 
 .LaprasGuyReceivedItemText
 	text_far _LastTwoGurusReceivedItemText

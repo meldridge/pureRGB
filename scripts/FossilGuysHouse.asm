@@ -302,10 +302,10 @@ FossilGuysPaperText:
 	text_far_end _FossilGuysPaperText
 
 FossilGuysKabutoText:
-	text_far_end _FossilGuysPaperTextKabuto
+	text_far_end RandoKabutoPaperText ; PureRGBnote: ADDED: randomizer mode
 
 FossilGuysOmanyteText:
-	text_far_end _FossilGuysPaperTextOmanyte
+	text_far_end RandoOmanytePaperText ; PureRGBnote: ADDED: randomizer mode
 
 FossilGuysPC::
 	ld a, [wSpritePlayerStateData1FacingDirection]

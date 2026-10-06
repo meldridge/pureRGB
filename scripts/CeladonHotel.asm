@@ -189,7 +189,7 @@ CeladonLaprasGuyReady:
 	text_far_end _CeladonLaprasGuyReady
 
 CeladonHeresYourLaprasText:
-	text_far_end _SilphCo7FSilphWorkerM1LaprasDescriptionText
+	text_far_end RandoLaprasDescriptionText ; PureRGBnote: ADDED: randomizer mode
 
 CeladonLaprasGuyNoBoxRoom:
 	text_far_end _SwitchPCBoxesFirst

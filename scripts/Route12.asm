@@ -204,8 +204,8 @@ Route12_TextPointers:
 	dba_const _Route12SignText,              TEXT_ROUTE12_SIGN
 	dba_const _Route12SportFishingSignText,  TEXT_ROUTE12_SPORT_FISHING_SIGN
 	dba_const Route12SnorlaxWokeUpText,      TEXT_ROUTE12_SNORLAX_WOKE_UP
-	dba_const _Route12SnorlaxCalmedDownText, TEXT_ROUTE12_SNORLAX_CALMED_DOWN
-	dba_const _SnorlaxWentBackToSleepText,   TEXT_ROUTE12_SNORLAX_WENT_BACK_TO_SLEEP
+	dba_const RandoSnorlaxCalmedDownText, TEXT_ROUTE12_SNORLAX_CALMED_DOWN ; PureRGBnote: ADDED: randomizer mode
+	dba_const RandoSnorlaxWentBackToSleepText,   TEXT_ROUTE12_SNORLAX_WENT_BACK_TO_SLEEP ; PureRGBnote: ADDED: randomizer mode
 
 Route12TrainerHeaders:
 	def_trainers 2
@@ -273,7 +273,7 @@ Route12SnorlaxWokeUpText: ; PureRGBnote: CHANGED: now also used by route 16's sn
 	callfar PlayDefaultTrainerMusic
 	rst TextScriptEnd
 .wokeUp
-	text_far_end _Route12SnorlaxWokeUpText
+	text_far_end RandoSnorlaxWokeUpText ; PureRGBnote: ADDED: randomizer mode
 
 Route12Fisher1Text:
 	script_trainer Route12TrainerHeader0

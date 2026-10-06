@@ -35,3 +35,87 @@ _CeladonMartCallDadRandomizedText::
 	line "Take good care"
 	cont "of each other."
 	prompt
+
+_RandoMagikarpOfferText::
+	text "MAN: Hello, there!"
+	line "Have I got a deal"
+	cont "just for you!"
+
+	para "I'll let you have"
+	line "a swell #MON"
+	cont "for just ¥500!"
+	cont "What do you say?"
+	done
+
+_RandoSnorlaxWokeUpText::
+	text "#MON woke up!"
+
+	para "It attacked in a"
+	line "grumpy rage!"
+	done
+
+_RandoSnorlaxCalmedDownText::
+	text "#MON calmed"
+	line "down! With a big"
+	cont "yawn, it returned"
+	cont "to the mountains!"
+	done
+
+_RandoSnorlaxWentBackToSleepText::
+	text "Looking bored,"
+	line "#MON went back"
+	cont "to sleep."
+	done
+
+_RandoHitmonleeOfferText::
+	text "You want the"
+	line "#MON in this"
+	cont "# BALL?"
+	done
+
+_RandoHitmonchanOfferText::
+	text "You want the"
+	line "#MON in this"
+	cont "# BALL?"
+	done
+
+_RandoLaprasDescriptionText::
+	text "This #MON is"
+	line "very intelligent."
+
+	para "We kept it in our"
+	line "lab, but it will"
+	cont "be much better"
+	cont "off with you!"
+
+	para "I think you will"
+	line "be a good trainer"
+	cont "for this #MON!"
+	done
+
+_RandoLaprasAlreadyText::
+	text "Hey! It's you!"
+	line "How's your #MON"
+	cont "doing?"
+	para "I guess you're"
+	line "saving us from"
+	cont "<TEAM><ROCKET>"
+	cont "again, huh?"
+	para "We're in good"
+	line "hands then!"
+	para "Take this!"
+	prompt
+
+_RandoOmanytePaperText::
+	text "Your research"
+	line "into reviving"
+	cont "a fossil will"
+	cont "not go unnoticed."
+	done
+
+_RandoKabutoPaperText::
+	text "Your research"
+	line "into reviving"
+	cont "a fossil will"
+	cont "not go unnoticed."
+	done

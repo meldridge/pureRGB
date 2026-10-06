@@ -554,3 +554,130 @@ RandoCopyBytes:
 	dec c
 	jr nz, RandoCopyBytes
 	ret
+
+; PureRGBnote: ADDED: randomizer mode. Keep original dialogue unless the
+; POKEMON category is enabled. Both text pointers belong to this ROM bank.
+; hl = original text, de = randomizer text; returns hl = selected text.
+RandoSelectPokemonText::
+	call RandoEnabled
+	ret z
+	ld a, [wRandoFlags]
+	bit RANDO_POKEMON, a
+	ret z
+	ld h, d
+	ld l, e
+	ret
+
+RandoPrintPokemonText:
+	call RandoSelectPokemonText
+	jp PrintText
+
+RandoMagikarpOfferText::
+	text_asm
+	ld hl, .original
+	ld de, .randomized
+	call RandoPrintPokemonText
+	rst TextScriptEnd
+.original
+	text_far_end _MtMoonPokecenterMagikarpSalesmanIGotADealText
+.randomized
+	text_far_end _RandoMagikarpOfferText
+
+RandoSnorlaxWokeUpText::
+	text_asm
+	ld hl, .original
+	ld de, .randomized
+	call RandoPrintPokemonText
+	rst TextScriptEnd
+.original
+	text_far_end _Route12SnorlaxWokeUpText
+.randomized
+	text_far_end _RandoSnorlaxWokeUpText
+
+RandoSnorlaxCalmedDownText::
+	text_asm
+	ld hl, .original
+	ld de, .randomized
+	call RandoPrintPokemonText
+	rst TextScriptEnd
+.original
+	text_far_end _Route12SnorlaxCalmedDownText
+.randomized
+	text_far_end _RandoSnorlaxCalmedDownText
+
+RandoSnorlaxWentBackToSleepText::
+	text_asm
+	ld hl, .original
+	ld de, .randomized
+	call RandoPrintPokemonText
+	rst TextScriptEnd
+.original
+	text_far_end _SnorlaxWentBackToSleepText
+.randomized
+	text_far_end _RandoSnorlaxWentBackToSleepText
+
+RandoHitmonleeOfferText::
+	text_asm
+	ld hl, .original
+	ld de, .randomized
+	call RandoPrintPokemonText
+	rst TextScriptEnd
+.original
+	text_far_end _FightingDojoHitmonleePokeBallText
+.randomized
+	text_far_end _RandoHitmonleeOfferText
+
+RandoHitmonchanOfferText::
+	text_asm
+	ld hl, .original
+	ld de, .randomized
+	call RandoPrintPokemonText
+	rst TextScriptEnd
+.original
+	text_far_end _FightingDojoHitmonchanPokeBallText
+.randomized
+	text_far_end _RandoHitmonchanOfferText
+
+RandoLaprasDescriptionText::
+	text_asm
+	ld hl, .original
+	ld de, .randomized
+	call RandoPrintPokemonText
+	rst TextScriptEnd
+.original
+	text_far_end _SilphCo7FSilphWorkerM1LaprasDescriptionText
+.randomized
+	text_far_end _RandoLaprasDescriptionText
+
+RandoLaprasAlreadyText::
+	text_asm
+	ld hl, .original
+	ld de, .randomized
+	call RandoPrintPokemonText
+	rst TextScriptEnd
+.original
+	text_far_end _LaprasGuySilphCoAlreadyText
+.randomized
+	text_far_end _RandoLaprasAlreadyText
+
+RandoOmanytePaperText::
+	text_asm
+	ld hl, .original
+	ld de, .randomized
+	call RandoPrintPokemonText
+	rst TextScriptEnd
+.original
+	text_far_end _FossilGuysPaperTextOmanyte
+.randomized
+	text_far_end _RandoOmanytePaperText
+
+RandoKabutoPaperText::
+	text_asm
+	ld hl, .original
+	ld de, .randomized
+	call RandoPrintPokemonText
+	rst TextScriptEnd
+.original
+	text_far_end _FossilGuysPaperTextKabuto
+.randomized
+	text_far_end _RandoKabutoPaperText
