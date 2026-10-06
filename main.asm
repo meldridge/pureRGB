@@ -477,6 +477,9 @@ INCLUDE "audio/pause_resume_music.asm"
 INCLUDE "engine/battle/prevent_invalid_encounters.asm"
 INCLUDE "engine/items/sort_items.asm"
 INCLUDE "engine/events/predef_text.asm"
+INCLUDE "engine/randomizer/randomizer.asm"
+INCLUDE "engine/randomizer/generate.asm"
+INCLUDE "engine/randomizer/settings.asm"
 
 SECTION "Silph Card Key Scripts", ROMX
 

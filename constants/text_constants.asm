@@ -6,6 +6,9 @@ DEF TRAINER_NAME_LENGTH EQU 13
 DEF MOVE_NAME_LENGTH    EQU 14
 DEF NAME_BUFFER_LENGTH  EQU 20
 DEF BOX_NAME_LENGTH     EQU 6
+; PureRGBnote: ADDED: randomizer mode. Seed entry shares the naming buffer.
+DEF RANDO_SEED_LENGTH   EQU 8
+ASSERT RANDO_SEED_LENGTH < NAME_LENGTH
 
 ; PrintNumber, PrintBCDNumber
 	const_def 5

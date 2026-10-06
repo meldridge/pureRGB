@@ -26,6 +26,21 @@ sBoxRenamedFlags:: flag_array NUM_BOXES ; 2 bytes
 sBoxRenamedFlagsEnd::
 sBoxNames:: ds NUM_BOXES * BOX_NAME_LENGTH ; 72 bytes
 
+; PureRGBnote: ADDED: randomizer mode. Derived cache only. The authoritative seed and settings live in wMainData.
+sRandoCacheKey:: ds RANDO_SEED_LENGTH + 1 ; seed text, then generation version
+sRandoShuffle:: ds RANDO_POOL_SIZE
+sRandoShuffleTrainer:: ds RANDO_POOL_SIZE
+sRandoStarters:: ds 3
+sRandoRngState:: ds 4
+sRandoRngTemp:: ds 4
+sRandoLo:: db
+sRandoI:: db
+sRandoJ:: db
+sRandoHmMask:: db
+sRandoAnchorNext:: db
+sRandoPI:: db
+sRandoPJ:: db
+
 ; still quite a bit of space left here, around 1000 bytes
 
 

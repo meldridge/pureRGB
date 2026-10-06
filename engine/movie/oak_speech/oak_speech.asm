@@ -6,7 +6,12 @@ PrepareOakSpeech:
 ;;;;;;;;;; PureRGBnote: ADDED: Preserve all options settings when starting a new game
 	call BackupOptionsSettings
 	ld hl, wPlayerName
-	ld bc, wBoxDataEnd - wPlayerName
+	ld bc, wRandoSeedText - wPlayerName
+	xor a
+	call FillMemory
+; PureRGBnote: CHANGED: randomizer mode. Preserve the nine new-game seed/settings bytes.
+	ld hl, wRandoFlags + 1
+	ld bc, wBoxDataEnd - (wRandoFlags + 1)
 	xor a
 	call FillMemory
 	ld hl, wSpriteDataStart

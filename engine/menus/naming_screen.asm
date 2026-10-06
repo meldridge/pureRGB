@@ -138,7 +138,7 @@ DisplayNamingScreenWrap:
 	cp NAME_BALL_SCREEN
 	jr z, .getBallColor
 	cp NAME_BOX_SCREEN
-	jr z, .skipBallColor
+	jr nc, .skipBallColor ; PureRGBnote: CHANGED: randomizer seed has no mon to animate
 	farcall AnimatePartyMon_ForceSpeed1
 	jr .skipBallColor
 .getBallColor
@@ -245,6 +245,8 @@ DisplayNamingScreenWrap:
 	ld [wNamingScreenLetter], a
 	call CalcStringLength
 	ld a, [wNamingScreenType]
+	cp NAME_SEED_SCREEN ; PureRGBnote: ADDED: randomizer mode
+	jr z, .checkSeedLength
 	cp NAME_BOX_SCREEN
 	jr z, .checkBoxNameLength
 	cp NAME_MON_SCREEN
@@ -255,6 +257,10 @@ DisplayNamingScreenWrap:
 .checkBoxNameLength
 	ld a, [wNamingScreenNameLength]
 	cp BOX_NAME_LENGTH - 1
+	jr .checkNameLength
+.checkSeedLength
+	ld a, [wNamingScreenNameLength]
+	cp RANDO_SEED_LENGTH
 	jr .checkNameLength
 .checkMonNameLength
 	ld a, [wNamingScreenNameLength]
@@ -390,6 +396,9 @@ PrintNicknameAndUnderscores:
 	call PlaceString
 	hlcoord 10, 3
 	ld a, [wNamingScreenType]
+	cp NAME_SEED_SCREEN ; PureRGBnote: ADDED: randomizer mode
+	ld b, RANDO_SEED_LENGTH
+	jr z, .playerOrRival1
 	cp NAME_BOX_SCREEN
 	ld b, BOX_NAME_LENGTH - 1
 	jr z, .playerOrRival1
@@ -404,6 +413,8 @@ PrintNicknameAndUnderscores:
 	dec b
 	jr nz, .placeUnderscoreLoop
 	ld a, [wNamingScreenType]
+	cp NAME_SEED_SCREEN ; PureRGBnote: ADDED: randomizer mode
+	jr z, .seed
 	cp NAME_BOX_SCREEN
 	jr z, .nameBox
 	cp NAME_MON_SCREEN
@@ -415,6 +426,10 @@ PrintNicknameAndUnderscores:
 .nameBox
 	ld a, [wNamingScreenNameLength]
 	cp BOX_NAME_LENGTH - 1
+	jr .checkEmptySpaces
+.seed
+	ld a, [wNamingScreenNameLength]
+	cp RANDO_SEED_LENGTH
 	jr .checkEmptySpaces
 .pokemon2
 	cp NAME_LENGTH - 1
@@ -428,6 +443,9 @@ PrintNicknameAndUnderscores:
 	ld a, $5 ; "ED" y coord
 	ld [wCurrentMenuItem], a
 	ld a, [wNamingScreenType]
+	cp NAME_SEED_SCREEN ; PureRGBnote: ADDED: randomizer mode
+	ld c, RANDO_SEED_LENGTH - 1
+	jr z, .placeRaisedUnderscore2
 	cp NAME_BOX_SCREEN
 	ld c, BOX_NAME_LENGTH - 2
 	jr z, .placeRaisedUnderscore2
@@ -475,6 +493,8 @@ CalcStringLength:
 PrintNamingText:
 	hlcoord 0, 1
 	ld a, [wNamingScreenType]
+	cp NAME_SEED_SCREEN ; PureRGBnote: ADDED: randomizer mode
+	jr z, .nameSeed
 	cp NAME_BOX_SCREEN
 	jr z, .nameBox
 	ld de, YourTextString
@@ -521,6 +541,13 @@ PrintNamingText:
 	hlcoord 3, 1
 	ld de, PCBoxString
 	jp PlaceString
+.nameSeed
+	hlcoord 1, 3
+	ld de, SeedBlankString
+	call PlaceString
+	hlcoord 1, 1
+	ld de, SeedString
+	jp PlaceString
 
 
 YourTextString:
@@ -536,3 +563,11 @@ NameTextString:
 
 PCBoxString:
 	db "<PC> BOX@"
+
+; The entry underscores start at column 10 on row 3, so SeedBlankString has to
+; fit in columns 1-9.
+SeedString:
+	db "RANDOMIZER SEED@"
+
+SeedBlankString:
+	db "OR BLANK@"

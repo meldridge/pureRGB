@@ -197,7 +197,7 @@ DEF PALETTES_YELLOW2    EQU  %01000011
 	const BIT_EXP_BAR          ; 4
 	const BIT_NPC_STAT_EXP     ; 5
 	const BIT_NPC_PP           ; 6
-	; unused bit 7
+	const BIT_RANDOMIZER       ; 7
 
 ; wSpriteOptions
 	const_def
@@ -255,3 +255,15 @@ DEF PALETTES_YELLOW2    EQU  %01000011
 
 ; rLCDC
 DEF LCDC_DEFAULT EQU LCDC_ON | LCDC_WIN_9C00 | LCDC_WIN_ON | LCDC_BLOCK21 | LCDC_BG_9800 | LCDC_OBJ_8 | LCDC_OBJ_ON | LCDC_BG_ON
+
+; PureRGBnote: ADDED: randomizer mode. Positive category bits in wRandoFlags.
+DEF RANDO_POKEMON EQU 0
+DEF RANDO_TRAINERS EQU 1
+DEF RANDO_STARTERS EQU 2
+DEF RANDO_NUM_SETTINGS EQU 3
+
+; Bump whenever the species pool or generation algorithm changes. Loading a
+; different generation version rebuilds every derived table together; seeds
+; are reproducible only on the same game version.
+DEF RANDO_GEN_VERSION EQU 1
+ASSERT RANDO_GEN_VERSION > 0 && RANDO_GEN_VERSION < 256

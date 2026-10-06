@@ -2459,7 +2459,12 @@ wObtainedHiddenCoinsFlags:: flag_array MAX_HIDDEN_COINS
 ; $03 = lava suit
 wWalkBikeSurfState:: db
 
-	ds 10 ; unused save file 10 bytes
+; PureRGBnote: ADDED: randomizer mode. Inside wMainData and its checksum.
+; A zero first byte means a vanilla save.
+wRandoSeedText:: ds RANDO_SEED_LENGTH ; '@'-padded, no trailing ninth byte
+wRandoFlags:: db
+	ds 1
+ASSERT @ - wRandoSeedText == 10
 
 wTownVisitedFlag:: flag_array NUM_CITY_MAPS
 

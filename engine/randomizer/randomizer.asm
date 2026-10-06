@@ -1,0 +1,556 @@
+; PureRGBnote: ADDED: randomizer mode.
+; Species are remapped at lookup time. The save owns the seed and settings;
+; SRAM only holds derived tables and scratch space. Species arguments use e
+; because rst _Bankswitch clobbers a and bc.
+
+INCLUDE "data/randomizer/species_pool.asm"
+
+; nz if this save is a randomizer game. Does not require SRAM.
+RandoEnabled::
+	ld a, [wRandoSeedText]
+	and a
+	ret
+
+; e = species in, e = species out.
+; Left alone if the randomizer is off, or if the species is NO_MON or an index
+; outside the pool.
+ApplyRandoSpecies::
+	push hl
+	push bc
+	call RandoSramOn
+	call RandoEnabled
+	jr z, .sramOff
+	call RandoMapSpecies
+.sramOff
+	call RandoSramOff
+	pop bc
+	pop hl
+	ret
+
+; e = species in, e = species out.
+; Assumes sram is enabled and the randomizer is already known to be on.
+RandoMapSpecies:
+	ld a, [wRandoFlags]
+	bit RANDO_POKEMON, a
+	ret z ; category switched off for this game, so the species stands
+	ld bc, sRandoShuffle
+	jr RandoMapThrough
+
+; As above, but through the table used for opposing teams.
+RandoMapTrainerSpecies:
+	ld a, [wRandoFlags]
+	bit RANDO_TRAINERS, a
+	ret z
+	ld bc, sRandoShuffleTrainer
+	; fall through
+
+RandoMapThrough:
+	ld a, e
+	and a
+	ret z
+	cp NUM_POKEMON_INDEXES + 1
+	ret nc
+	push bc
+	push de
+	call EnsureSpeciesMap
+	pop de
+	pop bc
+	ld hl, RandoPoolPos
+	ld d, 0
+	add hl, de
+	ld a, [hl]
+	cp RANDO_POOL_SIZE
+	ret nc ; outside the pool, so it stands for itself
+	ld h, b
+	ld l, c
+	ld e, a
+	add hl, de
+	ld e, [hl]
+	ret
+
+; e = species in, e = the species whose slot it was put in.
+; The inverse of RandoMapSpecies, found by scanning: the map is a permutation of
+; the pool, so a pool member appears as a replacement exactly once.
+; Assumes sram is enabled and the randomizer is already known to be on.
+RandoUnmapSpecies:
+	ld a, [wRandoFlags]
+	bit RANDO_POKEMON, a
+	ret z ; nothing was mapped, so nothing to undo
+	push bc
+	push de
+	call EnsureSpeciesMap
+	pop de
+	pop bc
+	ld hl, sRandoShuffle
+	ld b, 0
+.loop
+	ld a, [hli]
+	cp e
+	jr z, .found
+	inc b
+	ld a, b
+	cp RANDO_POOL_SIZE
+	jr c, .loop
+	ret ; nothing was mapped to it, so it stands for itself
+.found
+	ld c, b
+	ld b, 0
+	ld hl, RandoPool
+	add hl, bc
+	ld e, [hl]
+	ret
+
+; Copies the saved seed to wStringBuffer for the start menu player row.
+; Returns e nonzero for a randomizer game and adds the display terminator.
+RandoCopySeedText::
+	push hl
+	call RandoEnabled
+	jr z, .off
+	ld hl, wRandoSeedText
+	ld de, wStringBuffer
+	ld c, RANDO_SEED_LENGTH
+	call RandoCopyBytes
+	ld a, '@'
+	ld [de], a
+	ld e, 1
+	jr .done
+.off
+	ld e, 0
+.done
+	pop hl
+	ret
+
+; SELECT on the start menu player row shows the seed in a text box.
+RandoShowSeed::
+	call RandoCopySeedText ; also leaves the seed in wStringBuffer for the text
+	ld a, e
+	and a
+	ret z
+	call SaveScreenTilesToBuffer2
+	ld hl, .seedText
+	rst _PrintText
+	call LoadScreenTilesFromBuffer2
+	jp UpdateSprites
+
+.seedText
+	text_far _RandomizerSeedText
+	text_end
+
+; e = nonzero if the starters were shuffled in this game. Oak's line names a
+; species and its type, which only stops being true once they move.
+RandoStartersRandomizedFar::
+	push hl
+	call RandoEnabled
+	jr z, .no
+	ld a, [wRandoFlags]
+	bit RANDO_STARTERS, a
+	jr z, .no
+	ld e, 1
+	jr .done
+.no
+	ld e, 0
+.done
+	pop hl
+	ret
+
+; e = 0 if this save is a normal game, nonzero if it's a randomizer game.
+; The answer comes back in e rather than the flags because
+; callers reach this through a bank switch.
+RandoEnabledFar::
+	push hl
+	call RandoEnabled
+	ld e, a
+	pop hl
+	ret
+
+; Remaps b species bytes starting at hl, stepping c bytes between them.
+; Assumes sram is enabled and the randomizer is already known to be on.
+RandoRemapBuffer:
+.loop
+	ld e, [hl]
+	push hl
+	push bc
+	call RandoMapSpecies
+	pop bc
+	pop hl
+	ld a, e
+	ld [hl], a
+	ld a, c
+	add l
+	ld l, a
+	jr nc, .noCarry
+	inc h
+.noCarry
+	dec b
+	jr nz, .loop
+	ret
+
+; Remaps wCurPartySpecies in place, for callers that are holding a data pointer
+; and can't spare registers for an argument. Uses the opposing team table.
+RandoRemapPartySpecies::
+	call RandoSramOn
+	call RandoEnabled
+	jr z, .done
+	call RivalStarterSlot
+	jr c, .done ; his starter, already substituted
+	ld a, [wCurPartySpecies]
+	ld e, a
+	call RandoMapTrainerSpecies
+	ld a, e
+	ld [wCurPartySpecies], a
+.done
+	jp RandoSramOff
+
+; Carries the rival's starter across his battles.
+; His parties name the species by stage -- Rival1Data holds CHARMANDER,
+; Rival2Data CHARMELEON and CHARIZARD -- and those are separate constants that
+; would otherwise map independently, so his signature mon would change species
+; between fights. The stage cannot come from the trainer class either, since
+; SS Anne and Silph Co are both OPP_RIVAL2 at different stages.
+; So walk the chain the vanilla starter would have taken, and if the species
+; being mapped is any of those, substitute the matching stage of the chain his
+; actual starter takes. Carry set if it was substituted.
+RivalStarterSlot:
+	ld a, [wCurOpponent]
+	cp OPP_RIVAL1
+	jr z, .isRival
+	cp OPP_RIVAL2
+	jr z, .isRival
+	cp OPP_RIVAL3
+	jr nz, .no
+.isRival
+	ld a, [wRivalStarter] ; the positional constant, not the species
+	ld d, a
+	call RandoStarterSpecies
+	ld e, a ; his actual starter
+	ld a, [wCurPartySpecies]
+	ld c, a
+	ld b, 3 ; base, first evolution, second
+.walk
+	ld a, d
+	cp c
+	jr z, .matched
+	ld a, d
+	call RandoEvolutionOf
+	ld d, a
+	ld a, e
+	call RandoEvolutionOf
+	ld e, a
+	dec b
+	jr nz, .walk
+.no
+	and a
+	ret
+.matched
+	ld a, e
+	ld [wCurPartySpecies], a
+	scf
+	ret
+
+; a = species, returns a = what it evolves into, or itself if it does not.
+RandoEvolutionOf:
+	push hl
+	push de
+	ld hl, RandoEvolvesTo
+	ld d, 0
+	ld e, a
+	add hl, de
+	ld a, [hl]
+	and a
+	jr nz, .evolves
+	ld a, e ; nothing to evolve into, so stay put
+.evolves
+	pop de
+	pop hl
+	ret
+
+; Remaps wCurPartySpecies for a gift. Anything handed over goes through the wild
+; table, so a gift is something you could have caught.
+; The Game Corner reads its prize level by species before getting here, so the
+; level stays the one the slot is meant to hand out.
+RandoRemapGift::
+	call RandoSramOn
+	call RandoEnabled
+	jr z, .done
+	ld a, [wCurPartySpecies]
+	ld e, a
+	call RandoMapSpecies
+	ld a, e
+	ld [wCurPartySpecies], a
+.done
+	jp RandoSramOff
+
+; Remaps both halves of an in-game trade. What you must hand over moves with the
+; wild table too, so it stays something this seed lets you catch.
+RandoRemapTrade::
+	call RandoSramOn
+	call RandoEnabled
+	jr z, .done
+	ld a, [wInGameTradeGiveMonSpecies]
+	ld e, a
+	call RandoMapSpecies
+	ld a, e
+	ld [wInGameTradeGiveMonSpecies], a
+	ld a, [wInGameTradeReceiveMonSpecies]
+	ld e, a
+	call RandoMapSpecies
+	ld a, e
+	ld [wInGameTradeReceiveMonSpecies], a
+.done
+	jp RandoSramOff
+
+; Remaps wNamedObjectIndex, for text naming a starter. The starter variables
+; hold the original constants, so the name has to be mapped before printing.
+RandoRemapNamedObject::
+	call RandoSramOn
+	call RandoEnabled
+	jr z, .done
+	ld a, [wNamedObjectIndex]
+	call RandoStarterSpecies
+	ld [wNamedObjectIndex], a
+.done
+	jp RandoSramOff
+
+; As above, but through the wild table, for a name shown for something the player
+; is about to be given. The Game Corner draws its prize list straight from ROM,
+; so without this the menu advertises a mon the seed will not hand over.
+RandoRemapNamedWild::
+	call RandoSramOn
+	call RandoEnabled
+	jr z, .done
+	ld a, [wNamedObjectIndex]
+	ld e, a
+	call RandoMapSpecies
+	ld a, e
+	ld [wNamedObjectIndex], a
+.done
+	jp RandoSramOff
+
+; Reads wPokedexNum as a species the seed handed over and turns it back into the
+; one it stands in for. The Prize King knows his prizes by species, so a mon
+; bought at the counter has to be recognised as the slot it came out of.
+RandoUnmapPokedexNum::
+	call RandoSramOn
+	call RandoEnabled
+	jr z, .done
+	ld a, [wPokedexNum]
+	ld e, a
+	call RandoUnmapSpecies
+	ld a, e
+	ld [wPokedexNum], a
+.done
+	jp RandoSramOff
+
+; Remaps the starter being shown and given in Oak's Lab.
+; wPlayerStarter and wRivalStarter are left holding the original constants:
+; StarterToPartyID identifies a rival party by comparing against them, so they
+; have to stay positional or every rival battle picks the wrong team.
+RandoRemapCurStarter::
+	call RandoSramOn
+	call RandoEnabled
+	jr z, .done
+	ld a, [wCurPartySpecies]
+	call RandoStarterSpecies
+	ld [wCurPartySpecies], a
+.done
+	jp RandoSramOff
+
+; As above, and mirrors it into wPokedexNum for the ball's dex page.
+RandoRemapStarters::
+	call RandoRemapCurStarter
+	ld a, [wCurPartySpecies]
+	ld [wPokedexNum], a
+	ret
+
+; Records which of the three balls in Oak's Lab was opened, from wSpriteIndex.
+; Runs in a normal game too, where STARTER1..3 are the species it replaces.
+RandoRecordPlayerStarter::
+	ld a, [wSpriteIndex]
+	ld b, STARTER1
+	cp OAKSLAB_CHARMANDER_POKE_BALL
+	jr z, .got
+	ld b, STARTER2
+	cp OAKSLAB_SQUIRTLE_POKE_BALL
+	jr z, .got
+	ld b, STARTER3
+.got
+	ld a, b
+	ld [wPlayerStarter], a
+	ret
+
+; How thickly alternate palettes are spread on one map: a 1 in N chance per
+; encounter slot, or never at all. Fitted to the hand placed data rather than
+; picked -- 7 of 16 never, one in 16 wall to wall, mean 17% -- so a seed carries
+; about as much colour as the game does, somewhere else.
+RandoPaletteDensity:
+	db 0, 0, 0, 0, 0, 0, 0, 12, 8, 8, 8, 6, 4, 3, 2, 1
+DEF RANDO_PALETTE_DENSITIES EQU 16
+
+; Rerolls wWildMonPalettes once GetWildPokemonPalettes has copied in the hand
+; placed flags. The bits are positional -- slot 0-9 grass, 10-19 water, 20-23
+; super rod -- so they land on whatever the shuffle put in each slot.
+; A pure function of the seed and the map, so a route looks the same on every
+; visit. Nothing gates on the player's alternate palette option: the palette
+; lookup already checks it, and rolling regardless keeps a route stable if they
+; switch it on part way through.
+RandoRollWildPalettes::
+	call RandoSramOn
+	call RandoEnabled
+	jr z, .done
+	ld a, [wRandoFlags]
+	bit RANDO_POKEMON, a
+	jr z, .done
+	call RandoFoldSeed
+	ld hl, sRandoRngState
+	ld a, [wCurMap]
+	xor [hl]
+	ld [hli], a
+	ld a, [hl]
+	xor $A5 ; palette stream salt
+	ld [hl], a
+	call RandoRand
+	call RandoRand
+	ld c, RANDO_PALETTE_DENSITIES
+	call RandoRandRange
+	ld hl, RandoPaletteDensity
+	ld d, 0
+	ld e, a
+	add hl, de
+	ld a, [hl]
+	and a
+	jr z, .plain
+	ld [sRandoLo], a ; this map's divisor, read again for every slot
+	ld hl, wWildMonPalettes
+	ld b, 3
+.nextByte
+	ld c, 8
+	ld d, 0
+.nextBit
+	push hl
+	push bc
+	push de
+	ld a, [sRandoLo]
+	ld c, a
+	call RandoRandRange
+	pop de
+	pop bc
+	pop hl
+	and a ; zero is the one outcome in N that marks a slot, and clears carry
+	jr nz, .gotBit
+	scf
+.gotBit
+	rl d
+	dec c
+	jr nz, .nextBit
+	ld a, d
+	ld [hli], a
+	dec b
+	jr nz, .nextByte
+	jp RandoSramOff
+.plain
+	xor a
+	ld hl, wWildMonPalettes
+	ld [hli], a
+	ld [hli], a
+	ld [hl], a
+.done
+	jp RandoSramOff
+
+; Remaps the wild data ram copies in place, after LoadWildDataCommon fills them.
+; Slot order is kept so the WildPalettePointers flags stay aligned, and a rate of
+; 0 means that buffer was never copied and still holds the last map's data.
+RandoRemapWildData::
+	call RandoSramOn
+	call RandoEnabled
+	jr z, .done
+	ld a, [wGrassRate]
+	and a
+	jr z, .water
+	ld hl, wGrassMons + 1
+	ld b, NUM_WILDMONS
+	ld c, 2
+	call RandoRemapBuffer
+.water
+	ld a, [wWaterRate]
+	and a
+	jr z, .done
+	ld hl, wWaterMons + 1
+	ld b, NUM_WILDMONS
+	ld c, 2
+	call RandoRemapBuffer
+.done
+	jp RandoSramOff
+
+; Remaps the super rod encounters copied into wSuperRodCount for display. The
+; encounter itself is remapped in InitOpponent along with the statics; this is
+; the browser screen, which reads the rom table straight through. Count byte
+; first, then level/species pairs.
+RandoRemapSuperRodData::
+	call RandoSramOn
+	call RandoEnabled
+	jr z, .done
+	ld a, [wSuperRodCount]
+	and a
+	jr z, .done
+	ld b, a
+	ld hl, wSuperRodCount + 2
+	ld c, 2
+	call RandoRemapBuffer
+.done
+	jp RandoSramOff
+
+RandoSramOn::
+	ld a, RAMG_SRAM_ENABLE
+	ld [rRAMG], a
+	ld a, BMODE_ADVANCED
+	ld [rBMODE], a
+	ld a, BANK("Sprite Buffers")
+	ld [rRAMB], a
+	ret
+
+RandoSramOff::
+	ld a, BMODE_SIMPLE
+	ld [rBMODE], a
+	ASSERT RAMG_SRAM_DISABLE == BMODE_SIMPLE
+	ld [rRAMG], a
+	ret
+
+; a = STARTER1, STARTER2 or STARTER3; returns a = what it is this game.
+; Anything else is returned unchanged.
+RandoStarterSpecies::
+	push bc
+	push de
+	push hl
+	; ld a, b rather than pop af, so the bit result survives restoring the input
+	ld b, a
+	ld a, [wRandoFlags]
+	bit RANDO_STARTERS, a
+	ld a, b
+	jr z, .notAStarter ; left vanilla, and the constants are the vanilla species
+	push af
+	call EnsureSpeciesMap ; the set is chosen while generating, so make sure it has
+	pop af
+	ld hl, sRandoStarters
+	cp STARTER1
+	jr z, .found
+	inc hl
+	cp STARTER2
+	jr z, .found
+	inc hl
+	cp STARTER3
+	jr nz, .notAStarter
+.found
+	ld a, [hl]
+.notAStarter
+	pop hl
+	pop de
+	pop bc
+	ret
+
+RandoCopyBytes:
+	ld a, [hli]
+	ld [de], a
+	inc de
+	dec c
+	jr nz, RandoCopyBytes
+	ret
