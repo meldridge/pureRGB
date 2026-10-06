@@ -1,0 +1,1372 @@
+#!/usr/bin/env python3
+"""Run the randomizer's permutation generator out of a built ROM and check it.
+
+This interprets the LR35902 subset the randomizer routines use, executing
+the assembled bytes straight from pokered.gbc. That means it tests the shipped code rather than a Python
+restatement of the algorithm -- register handling bugs in the shuffle show up.
+
+Usage: tools/test_randomizer.py [rom.gbc]
+"""
+
+import re
+import sys
+from pathlib import Path
+from generate_species_pool import parse_species_constants
+
+ROOT = Path(__file__).resolve().parent.parent
+Z, N, H, C = 0x80, 0x40, 0x20, 0x10
+
+
+class Cpu:
+    """Enough of a Game Boy CPU to run self-contained computational routines."""
+
+    def __init__(self, rom, bank):
+        self.rom = rom
+        self.bank = bank
+        self.ram = bytearray(0x10000)  # only $8000+ is meaningful
+        self.a = self.b = self.c = self.d = self.e = self.h = self.l = 0
+        self.f = 0
+        self.sp = 0xDFFF
+        self.pc = 0
+        self.steps = 0
+
+    # memory -------------------------------------------------------------
+    def rd(self, addr):
+        addr &= 0xFFFF
+        if addr < 0x4000:
+            return self.rom[addr]
+        if addr < 0x8000:
+            return self.rom[self.bank * 0x4000 + (addr - 0x4000)]
+        return self.ram[addr]
+
+    def wr(self, addr, val):
+        addr &= 0xFFFF
+        if 0x2000 <= addr < 0x4000:
+            # rom bank select, so calls that switch banks land in the right code
+            self.bank = (val & 0x7F) or 1
+            return
+        if addr < 0x8000:
+            return  # other MBC registers (rRAMG/rBMODE/rRAMB) -- no effect here
+        self.ram[addr] = val & 0xFF
+
+    def rd16(self, addr):
+        return self.rd(addr) | (self.rd(addr + 1) << 8)
+
+    # register pairs -----------------------------------------------------
+    def get_bc(self): return (self.b << 8) | self.c
+    def get_de(self): return (self.d << 8) | self.e
+    def get_hl(self): return (self.h << 8) | self.l
+    def set_bc(self, v): self.b, self.c = (v >> 8) & 0xFF, v & 0xFF
+    def set_de(self, v): self.d, self.e = (v >> 8) & 0xFF, v & 0xFF
+    def set_hl(self, v): self.h, self.l = (v >> 8) & 0xFF, v & 0xFF
+
+    def flag(self, mask): return bool(self.f & mask)
+
+    def setf(self, z=None, n=None, h=None, c=None):
+        for mask, val in ((Z, z), (N, n), (H, h), (C, c)):
+            if val is None:
+                continue
+            self.f = (self.f | mask) if val else (self.f & ~mask & 0xFF)
+
+    # alu ----------------------------------------------------------------
+    def alu(self, op, val):
+        a = self.a
+        if op == 0:    # add
+            r = a + val
+            self.setf(r & 0xFF == 0, False, (a & 0xF) + (val & 0xF) > 0xF, r > 0xFF)
+            self.a = r & 0xFF
+        elif op == 1:  # adc
+            cy = 1 if self.flag(C) else 0
+            r = a + val + cy
+            self.setf(r & 0xFF == 0, False, (a & 0xF) + (val & 0xF) + cy > 0xF, r > 0xFF)
+            self.a = r & 0xFF
+        elif op == 2:  # sub
+            r = a - val
+            self.setf(r & 0xFF == 0, True, (a & 0xF) < (val & 0xF), r < 0)
+            self.a = r & 0xFF
+        elif op == 3:  # sbc
+            cy = 1 if self.flag(C) else 0
+            r = a - val - cy
+            self.setf(r & 0xFF == 0, True, (a & 0xF) < (val & 0xF) + cy, r < 0)
+            self.a = r & 0xFF
+        elif op == 4:  # and
+            self.a = a & val
+            self.setf(self.a == 0, False, True, False)
+        elif op == 5:  # xor
+            self.a = a ^ val
+            self.setf(self.a == 0, False, False, False)
+        elif op == 6:  # or
+            self.a = a | val
+            self.setf(self.a == 0, False, False, False)
+        elif op == 7:  # cp
+            r = a - val
+            self.setf(r & 0xFF == 0, True, (a & 0xF) < (val & 0xF), r < 0)
+
+    def inc8(self, v):
+        r = (v + 1) & 0xFF
+        self.setf(r == 0, False, (v & 0xF) == 0xF)
+        return r
+
+    def dec8(self, v):
+        r = (v - 1) & 0xFF
+        self.setf(r == 0, True, (v & 0xF) == 0)
+        return r
+
+    # register file access by opcode index -------------------------------
+    def get_r(self, i):
+        return [self.b, self.c, self.d, self.e, self.h, self.l,
+                self.rd(self.get_hl()), self.a][i]
+
+    def set_r(self, i, v):
+        v &= 0xFF
+        if i == 0: self.b = v
+        elif i == 1: self.c = v
+        elif i == 2: self.d = v
+        elif i == 3: self.e = v
+        elif i == 4: self.h = v
+        elif i == 5: self.l = v
+        elif i == 6: self.wr(self.get_hl(), v)
+        else: self.a = v
+
+    def cond(self, i):
+        return [not self.flag(Z), self.flag(Z), not self.flag(C), self.flag(C)][i]
+
+    def push(self, v):
+        self.sp = (self.sp - 2) & 0xFFFF
+        self.wr(self.sp, v & 0xFF)
+        self.wr(self.sp + 1, (v >> 8) & 0xFF)
+
+    def pop(self):
+        v = self.rd16(self.sp)
+        self.sp = (self.sp + 2) & 0xFFFF
+        return v
+
+    # execution ----------------------------------------------------------
+    # Building both maps takes about 400k steps, so anything an order of
+    # magnitude past that is stuck rather than slow -- RandoRandRange spins
+    # forever if it is handed a range of zero. Fail in seconds, not hours.
+    def run(self, entry, limit=5_000_000):
+        SENTINEL = 0xF000
+        self.pc = entry
+        self.push(SENTINEL)
+        while self.pc != SENTINEL:
+            self.step()
+            self.steps += 1
+            if self.steps > limit:
+                raise RuntimeError("execution did not terminate")
+
+    def step(self):
+        op = self.rd(self.pc)
+        self.pc = (self.pc + 1) & 0xFFFF
+
+        def imm8():
+            v = self.rd(self.pc)
+            self.pc = (self.pc + 1) & 0xFFFF
+            return v
+
+        def imm16():
+            v = self.rd16(self.pc)
+            self.pc = (self.pc + 2) & 0xFFFF
+            return v
+
+        if op == 0x00:  # nop
+            return
+        if op == 0xCB:
+            self.step_cb(imm8())
+            return
+
+        # ld r, r'  /  halt
+        if 0x40 <= op <= 0x7F:
+            dst, src = (op >> 3) & 7, op & 7
+            if op == 0x76:
+                raise RuntimeError("halt")
+            self.set_r(dst, self.get_r(src))
+            return
+
+        # alu a, r
+        if 0x80 <= op <= 0xBF:
+            self.alu((op >> 3) & 7, self.get_r(op & 7))
+            return
+
+        # alu a, n
+        if op in (0xC6, 0xCE, 0xD6, 0xDE, 0xE6, 0xEE, 0xF6, 0xFE):
+            self.alu((op >> 3) & 7, imm8())
+            return
+
+        # ld r, n
+        if op & 0xC7 == 0x06:
+            self.set_r((op >> 3) & 7, imm8())
+            return
+
+        # inc r / dec r
+        if op & 0xC7 == 0x04:
+            i = (op >> 3) & 7
+            self.set_r(i, self.inc8(self.get_r(i)))
+            return
+        if op & 0xC7 == 0x05:
+            i = (op >> 3) & 7
+            self.set_r(i, self.dec8(self.get_r(i)))
+            return
+
+        # 16 bit loads / inc / dec / add hl
+        pairs = {0: self.set_bc, 1: self.set_de, 2: self.set_hl}
+        getters = {0: self.get_bc, 1: self.get_de, 2: self.get_hl}
+        if op & 0xCF == 0x01:
+            i = (op >> 4) & 3
+            v = imm16()
+            (pairs[i] if i in pairs else None)(v) if i in pairs else setattr(self, "sp", v)
+            return
+        if op & 0xCF == 0x03:  # inc rr
+            i = (op >> 4) & 3
+            if i in pairs: pairs[i]((getters[i]() + 1) & 0xFFFF)
+            else: self.sp = (self.sp + 1) & 0xFFFF
+            return
+        if op & 0xCF == 0x0B:  # dec rr
+            i = (op >> 4) & 3
+            if i in pairs: pairs[i]((getters[i]() - 1) & 0xFFFF)
+            else: self.sp = (self.sp - 1) & 0xFFFF
+            return
+        if op & 0xCF == 0x09:  # add hl, rr
+            i = (op >> 4) & 3
+            v = getters[i]() if i in pairs else self.sp
+            hl = self.get_hl()
+            r = hl + v
+            self.setf(None, False, (hl & 0xFFF) + (v & 0xFFF) > 0xFFF, r > 0xFFFF)
+            self.set_hl(r & 0xFFFF)
+            return
+
+        # indirect loads
+        if op == 0x02: self.wr(self.get_bc(), self.a); return
+        if op == 0x12: self.wr(self.get_de(), self.a); return
+        if op == 0x0A: self.a = self.rd(self.get_bc()); return
+        if op == 0x1A: self.a = self.rd(self.get_de()); return
+        if op == 0x22:  # ld [hli], a
+            self.wr(self.get_hl(), self.a); self.set_hl((self.get_hl() + 1) & 0xFFFF); return
+        if op == 0x32:
+            self.wr(self.get_hl(), self.a); self.set_hl((self.get_hl() - 1) & 0xFFFF); return
+        if op == 0x2A:  # ld a, [hli]
+            self.a = self.rd(self.get_hl()); self.set_hl((self.get_hl() + 1) & 0xFFFF); return
+        if op == 0x3A:
+            self.a = self.rd(self.get_hl()); self.set_hl((self.get_hl() - 1) & 0xFFFF); return
+        if op == 0xEA: self.wr(imm16(), self.a); return
+        if op == 0xFA: self.a = self.rd(imm16()); return
+        if op == 0xE0: self.wr(0xFF00 + imm8(), self.a); return
+        if op == 0xF0: self.a = self.rd(0xFF00 + imm8()); return
+        if op == 0xE2: self.wr(0xFF00 + self.c, self.a); return
+        if op == 0xF2: self.a = self.rd(0xFF00 + self.c); return
+
+        # jumps
+        if op == 0x18:
+            off = imm8()
+            self.pc = (self.pc + (off - 256 if off > 127 else off)) & 0xFFFF
+            return
+        if op & 0xE7 == 0x20:  # jr cc
+            off = imm8()
+            if self.cond((op >> 3) & 3):
+                self.pc = (self.pc + (off - 256 if off > 127 else off)) & 0xFFFF
+            return
+        if op == 0xC3: self.pc = imm16(); return
+        if op & 0xE7 == 0xC2:
+            t = imm16()
+            if self.cond((op >> 3) & 3): self.pc = t
+            return
+        if op == 0xE9: self.pc = self.get_hl(); return
+
+        # calls / returns
+        if op == 0xCD:
+            t = imm16(); self.push(self.pc); self.pc = t; return
+        if op & 0xE7 == 0xC4:
+            t = imm16()
+            if self.cond((op >> 3) & 3):
+                self.push(self.pc); self.pc = t
+            return
+        if op == 0xC9: self.pc = self.pop(); return
+        if op & 0xE7 == 0xC0:
+            if self.cond((op >> 3) & 3): self.pc = self.pop()
+            return
+        if op & 0xC7 == 0xC7:  # rst
+            self.push(self.pc); self.pc = op & 0x38; return
+
+        # stack
+        if op & 0xCF == 0xC5:
+            i = (op >> 4) & 3
+            v = [self.get_bc(), self.get_de(), self.get_hl(),
+                 (self.a << 8) | self.f][i]
+            self.push(v); return
+        if op & 0xCF == 0xC1:
+            i = (op >> 4) & 3
+            v = self.pop()
+            if i == 3:
+                self.a, self.f = (v >> 8) & 0xFF, v & 0xF0
+            else:
+                [self.set_bc, self.set_de, self.set_hl][i](v)
+            return
+
+        # rotates on a
+        if op == 0x07:  # rlca
+            c = self.a >> 7
+            self.a = ((self.a << 1) | c) & 0xFF
+            self.setf(False, False, False, bool(c)); return
+        if op == 0x0F:  # rrca
+            c = self.a & 1
+            self.a = (self.a >> 1) | (c << 7)
+            self.setf(False, False, False, bool(c)); return
+        if op == 0x17:  # rla
+            c = 1 if self.flag(C) else 0
+            nc = self.a >> 7
+            self.a = ((self.a << 1) | c) & 0xFF
+            self.setf(False, False, False, bool(nc)); return
+        if op == 0x1F:  # rra
+            c = 1 if self.flag(C) else 0
+            nc = self.a & 1
+            self.a = (self.a >> 1) | (c << 7)
+            self.setf(False, False, False, bool(nc)); return
+
+        if op == 0x37: self.setf(None, False, False, True); return   # scf
+        if op == 0x3F: self.setf(None, False, False, not self.flag(C)); return  # ccf
+        if op == 0x2F:
+            self.a ^= 0xFF; self.setf(None, True, True, None); return  # cpl
+        if op in (0xF3, 0xFB): return  # di / ei
+
+        raise RuntimeError(f"unimplemented opcode ${op:02X} at ${self.pc - 1:04X}")
+
+    def step_cb(self, op):
+        i = op & 7
+        v = self.get_r(i)
+        kind = op >> 6
+        if kind == 0:
+            sub = (op >> 3) & 7
+            if sub == 0:    # rlc
+                c = v >> 7; r = ((v << 1) | c) & 0xFF
+            elif sub == 1:  # rrc
+                c = v & 1; r = (v >> 1) | (c << 7)
+            elif sub == 2:  # rl
+                c = v >> 7; r = ((v << 1) | (1 if self.flag(C) else 0)) & 0xFF
+            elif sub == 3:  # rr
+                c = v & 1; r = (v >> 1) | ((1 if self.flag(C) else 0) << 7)
+            elif sub == 4:  # sla
+                c = v >> 7; r = (v << 1) & 0xFF
+            elif sub == 5:  # sra
+                c = v & 1; r = (v >> 1) | (v & 0x80)
+            elif sub == 6:  # swap
+                c = 0; r = ((v << 4) | (v >> 4)) & 0xFF
+            else:           # srl
+                c = v & 1; r = v >> 1
+            self.set_r(i, r)
+            self.setf(r == 0, False, False, bool(c))
+            return
+        bit = (op >> 3) & 7
+        if kind == 1:
+            self.setf(not (v >> bit) & 1, False, True)
+        elif kind == 2:
+            self.set_r(i, v & ~(1 << bit))
+        else:
+            self.set_r(i, v | (1 << bit))
+
+
+class BankedCpu(Cpu):
+    """The save lifecycle also needs MBC3's four SRAM banks and write enable."""
+
+    def __init__(self, rom, bank):
+        super().__init__(rom, bank)
+        self.sram = bytearray(0x8000)
+        self.sram_bank = 0
+        self.sram_enabled = False
+
+    def rd(self, addr):
+        if 0xA000 <= addr < 0xC000:
+            if not self.sram_enabled:
+                return 0xFF
+            return self.sram[self.sram_bank * 0x2000 + addr - 0xA000]
+        return super().rd(addr)
+
+    def wr(self, addr, val):
+        if addr < 0x2000:
+            self.sram_enabled = val & 0xF == 0xA
+        elif 0x4000 <= addr < 0x6000:
+            assert 0 <= val < 4, "RTC registers are outside this interpreter"
+            self.sram_bank = val
+        elif 0xA000 <= addr < 0xC000:
+            if self.sram_enabled:
+                self.sram[self.sram_bank * 0x2000 + addr - 0xA000] = val & 255
+        else:
+            super().wr(addr, val)
+
+    def call(self, syms, name):
+        self.bank, entry = syms[name]
+        self.ram[syms["hLoadedROMBank"][1]] = self.bank
+        self.steps = 0
+        self.run(entry)
+
+
+def save_lifecycle_test(rom, syms, check):
+    """Execute the game's real save/load and checksum routines with banked SRAM."""
+    cpu = BankedCpu(rom, 1)
+    seedaddr = syms["wRandoSeedText"][1]
+    flagsaddr = syms["wRandoFlags"][1]
+
+    def tables():
+        size = len(parse_pool()[0])
+        return b"".join(cpu.sram[syms[name][1] - 0xA000:
+                                syms[name][1] - 0xA000 + n]
+                        for name, n in (("sRandoShuffle", size),
+                                        ("sRandoShuffleTrainer", size),
+                                        ("sRandoStarters", 3)))
+
+    def refresh():
+        cpu.e = parse_pool()[0][0]
+        cpu.call(syms, "ApplyRandoSpecies")
+        return tables()
+
+    cpu.call(syms, "SaveGameData")
+    vanilla_save = bytes(cpu.sram[0x2000:])
+    set_seed(cpu, syms, "STALEKEY")
+    refresh()
+    cpu.call(syms, "TryLoadSaveFile")
+    check("save: vanilla checksum loads with stale randomizer cache",
+          cpu.ram[syms["wSaveFileStatus"][1]] == 2 and cpu.ram[seedaddr] == 0)
+    cpu.call(syms, "RandoEnabled")
+    check("save: vanilla WRAM seed disables randomization", cpu.a == 0)
+
+    set_seed(cpu, syms, "SAVEDKEY")
+    cpu.ram[flagsaddr] = 5
+    expected = refresh()
+    cpu.call(syms, "SaveGameData")
+    committed = bytes(cpu.sram[0x2000:])
+    check("save: randomizer save differs from vanilla", committed != vanilla_save)
+    set_seed(cpu, syms, "NEWGAME")
+    refresh()
+    cpu.call(syms, "PrepareOakSpeech")
+    cpu.call(syms, "InitPlayerData")
+    check("save: new-game initialization leaves committed SRAM unchanged",
+          bytes(cpu.sram[0x2000:]) == committed)
+    check("save: Oak initialization preserves new seed and settings",
+          bytes(cpu.ram[seedaddr:seedaddr + 8]) == encode_seed("NEWGAME") and
+          cpu.ram[flagsaddr] == 7)
+    cpu.call(syms, "TryLoadSaveFile")
+    check("save: CONTINUE restores seed and positive flags",
+          cpu.ram[syms["wSaveFileStatus"][1]] == 2 and
+          bytes(cpu.ram[seedaddr:seedaddr + 8]) == encode_seed("SAVEDKEY") and
+          cpu.ram[flagsaddr] == 5)
+    check("save: abandoned new game restores the saved mapping", refresh() == expected)
+    cpu.sram[:0x2000] = bytes(0x2000)
+    cpu.call(syms, "TryLoadSaveFile")
+    check("save: cleared cache rebuilds after reload", refresh() == expected)
+    check("save: rebuilding cache leaves checksummed save unchanged",
+          bytes(cpu.sram[0x2000:]) == committed)
+    saved_seed = syms["sMainData"][1] - 0xA000 + 0x2000 + seedaddr - syms["wMainDataStart"][1]
+    cpu.sram[saved_seed] ^= 1
+    cpu.call(syms, "LoadMainData")
+    check("save: checksum detects seed corruption", cpu.flag(C))
+
+
+def load_symbols(path):
+    syms = {}
+    for line in Path(path).read_text().splitlines():
+        m = re.match(r"^([0-9a-fA-F]{2}):([0-9a-fA-F]{4})\s+(\S+)$", line.strip())
+        if m:
+            syms.setdefault(m.group(3), (int(m.group(1), 16), int(m.group(2), 16)))
+    return syms
+
+
+def load_constants(path):
+    """Exported EQU values, which the sym file lists without an address."""
+    consts = {}
+    for line in Path(path).read_text().splitlines():
+        m = re.match(r"^([0-9a-fA-F]+)\s+([A-Za-z_]\S*)$", line.strip())
+        if m:
+            consts.setdefault(m.group(2), int(m.group(1), 16))
+    return consts
+
+
+def parse_rando_flag_bits():
+    """Bit position of each setting within wRandoFlags, from its DEF."""
+    text = (ROOT / "constants/ram_constants.asm").read_text()
+    return {name: int(bit)
+            for name, bit in re.findall(r"^DEF (RANDO_(?:POKEMON|TRAINERS|STARTERS)) EQU (\d+)$", text, re.M)}
+
+
+RANDO_FLAG_BITS = parse_rando_flag_bits()
+
+
+def parse_pool():
+    """Pool order, windows and guardrail tables from the generated file."""
+    text = (ROOT / "data/randomizer/species_pool.asm").read_text()
+    names = {name: index for index, name in parse_species_constants().items()}
+    sections, current = {}, None
+    for line in text.splitlines():
+        s = line.split(";")[0].strip()
+        m = re.match(r"^(Rando\w+)::", s)
+        if m:
+            current = m.group(1)
+            sections[current] = []
+            continue
+        m = re.match(r"^db\s+(\S+)$", s)
+        if m and current:
+            v = m.group(1)
+            if v in names:
+                sections[current].append(names[v])
+            elif v.isdigit():
+                sections[current].append(int(v))
+            else:
+                raise ValueError(f"unknown generated table value: {v}")
+    return (sections["RandoPool"], sections["RandoWindowLo"],
+            sections["RandoWindowHi"], sections["RandoHmLearners"],
+            sections["RandoAnchors"])
+
+
+def encode_seed(text):
+    return bytes(0x80 + ord(c) - ord("A") if c.isalpha()
+                 else 0xF6 + int(c) for c in text).ljust(8, b"\x50")
+
+
+def set_seed(cpu, syms, seed):
+    text = f"{seed:08X}" if isinstance(seed, int) else seed
+    addr = syms["wRandoSeedText"][1]
+    cpu.ram[addr:addr + 8] = encode_seed(text)
+    cpu.ram[syms["wRandoFlags"][1]] = 7
+
+
+def cached_tables(cpu, syms):
+    size = len(parse_pool()[0])
+    return b"".join(cpu.ram[syms[name][1]:syms[name][1] + n]
+                    for name, n in (("sRandoShuffle", size),
+                                    ("sRandoShuffleTrainer", size),
+                                    ("sRandoStarters", 3)))
+
+
+def new_game_test(rom, syms, check):
+    """New-game choices only change WRAM; loading the old save restores its world."""
+    bank, derive = syms["RandoDeriveSeed"]
+    buf = syms["wStringBuffer"][1]
+    seedaddr = syms["wRandoSeedText"][1]
+    flagsaddr = syms["wRandoFlags"][1]
+
+    def enter(cpu, text):
+        cpu.ram[buf:buf + 9] = encode_seed(text) + b"\x50"
+        cpu.ram[syms["hRandomAdd"][1]] = 0x3C
+        cpu.ram[syms["hRandomSub"][1]] = 0x91
+        cpu.ram[syms["hLoadedROMBank"][1]] = bank
+        cpu.run(derive)
+        return bytes(cpu.ram[seedaddr:seedaddr + 8])
+
+    cpu = primed(rom, syms, "OLDWORLD")
+    sram_before = bytes(cpu.ram[0xA000:0xC000])
+    check("seed: eight-character text fits without overwriting flags",
+          enter(cpu, "NEWWORLD") == encode_seed("NEWWORLD") and cpu.ram[flagsaddr] == 7)
+    check("new game: typed seed leaves SRAM unchanged",
+          bytes(cpu.ram[0xA000:0xC000]) == sram_before)
+    cpu.ram[syms["wOptions3"][1]] = 0
+    sram_before = bytes(cpu.ram[0xA000:0xC000])
+    cpu.run(syms["RandoNewGame"][1])
+    cpu.run(syms["RandoEnabled"][1])
+    check("new game: RANDOM off clears seed and flags", cpu.a == 0 and not any(cpu.ram[seedaddr:flagsaddr + 1]))
+    check("new game: RANDOM off leaves SRAM unchanged",
+          bytes(cpu.ram[0xA000:0xC000]) == sram_before)
+    check("seed: shorter entry is canonically padded", enter(cpu, "A") == encode_seed("A"))
+    cpu.run(syms["RandoCopySeedText"][1])
+    check("seed: display adds its own terminator",
+          bytes(cpu.ram[buf:buf + 9]) == encode_seed("A") + b"\x50")
+    sram_before = bytes(cpu.ram[0xA000:0xC000])
+    rolled = enter(cpu, "")
+    check("seed: blank invents eight typable letters", all(0x80 <= c <= 0x99 for c in rolled))
+    check("seed: blank entry leaves SRAM unchanged",
+          bytes(cpu.ram[0xA000:0xC000]) == sram_before)
+    text = "".join(chr(c - 0x80 + ord("A")) for c in rolled)
+    cpu.run(syms["EnsureSpeciesMap"][1])
+    rolled_tables = cached_tables(cpu, syms)
+    check("seed: invented seed re-enters unchanged", enter(cpu, text) == rolled)
+    cpu.ram[syms["sRandoCacheKey"][1] + 8] = 0
+    cpu.run(syms["EnsureSpeciesMap"][1])
+    check("seed: invented seed reproduces its world", cached_tables(cpu, syms) == rolled_tables)
+
+
+def cache_key_test(rom, syms, check):
+    cpu = primed(rom, syms, "CACHEKEY")
+    expected = cached_tables(cpu, syms)
+    key = syms["sRandoCacheKey"][1]
+    table = syms["sRandoShuffle"][1]
+    version = cpu.ram[key + 8]
+    entry = syms["EnsureSpeciesMap"][1]
+    before = cpu.steps
+    cpu.run(entry)
+    check("cache: matching key reuses tables", cpu.steps - before < 100)
+    cpu.ram[table] = 0
+    cpu.ram[key + 8] = (version + 1) & 255
+    cpu.run(entry)
+    check("cache: generation version mismatch rebuilds all tables",
+          cached_tables(cpu, syms) == expected and cpu.ram[key + 8] == version)
+    set_seed(cpu, syms, "CACHEKEZ")
+    cpu.run(entry)
+    check("cache: changing the last seed character rebuilds",
+          cached_tables(cpu, syms) != expected and bytes(cpu.ram[key:key + 8]) == encode_seed("CACHEKEZ"))
+    set_seed(cpu, syms, "CACHEKEY")
+    cpu.ram[0xA000:0xC000] = bytes(0x2000)
+    cpu.run(entry)
+    check("cache: erasing SRAM cache reproduces all tables", cached_tables(cpu, syms) == expected)
+    # Start another rebuild, interrupt before publication, then load the old seed.
+    set_seed(cpu, syms, "INTERRUP")
+    cpu.pc = entry
+    for _ in range(500):
+        cpu.step()
+    check("cache: incomplete regeneration invalidates the old key", cpu.ram[key + 8] == 0)
+    set_seed(cpu, syms, "CACHEKEY")
+    cpu.sp = 0xDFFF
+    cpu.run(entry)
+    check("cache: interruption followed by old save rebuilds correctly",
+          cached_tables(cpu, syms) == expected)
+
+
+def generate(rom, syms, seed):
+    bank, _ = syms["GenerateSpeciesMap"]
+    cpu = Cpu(rom, bank)
+    set_seed(cpu, syms, seed)
+    cpu.run(syms["EnsureSpeciesMap"][1])
+
+    # There is no table keyed by species; resolve one the way the game does, by
+    # turning the species into a pool position and reading the shuffle.
+    pbank, paddr = syms["RandoPoolPos"]
+    ppos = pbank * 0x4000 + (paddr - 0x4000)
+
+    def resolve(table):
+        out = bytearray(191)
+        for species in range(191):
+            pos = rom[ppos + species]
+            out[species] = species if pos == 0xFF else cpu.ram[table + pos]
+        return bytes(out)
+
+    starters = bytes(cpu.ram[syms["sRandoStarters"][1]:
+                             syms["sRandoStarters"][1] + 3])
+    return (resolve(syms["sRandoShuffle"][1]),
+            resolve(syms["sRandoShuffleTrainer"][1]),
+            starters, cpu.steps)
+
+
+def wild_data_test(rom, syms, seed, species_map, check):
+    """Drive RandoRemapWildData over a faked pair of wild data ram copies."""
+    bank, _ = syms["RandoRemapWildData"]
+    cpu = Cpu(rom, bank)
+    set_seed(cpu, syms, seed)
+
+    grass_rate, grass_mons = syms["wGrassRate"][1], syms["wGrassMons"][1]
+    water_rate, water_mons = syms["wWaterRate"][1], syms["wWaterMons"][1]
+
+    # grass is populated, water is not -- a rate of 0 means the buffer is stale
+    cpu.ram[grass_rate] = 25
+    cpu.ram[water_rate] = 0
+    grass_in = []
+    for slot in range(10):
+        level, species = 3 + slot, 1 + slot * 7
+        cpu.ram[grass_mons + slot * 2] = level
+        cpu.ram[grass_mons + slot * 2 + 1] = species
+        grass_in.append((level, species))
+    water_sentinel = bytes(range(0x40, 0x54))
+    cpu.ram[water_mons:water_mons + 20] = water_sentinel
+
+    cpu.run(syms["RandoRemapWildData"][1])
+
+    levels_ok = all(cpu.ram[grass_mons + s * 2] == grass_in[s][0] for s in range(10))
+    species_ok = all(
+        cpu.ram[grass_mons + s * 2 + 1] == species_map[grass_in[s][1]]
+        for s in range(10)
+    )
+    check("wild: levels untouched", levels_ok)
+    check("wild: species remapped through the table", species_ok)
+    check("wild: rate 0 leaves stale buffer alone",
+          bytes(cpu.ram[water_mons:water_mons + 20]) == water_sentinel)
+
+    # and with the randomizer off, nothing at all should move
+    cpu2 = Cpu(rom, bank)
+    cpu2.ram[grass_rate] = 25
+    for slot in range(10):
+        cpu2.ram[grass_mons + slot * 2] = 3 + slot
+        cpu2.ram[grass_mons + slot * 2 + 1] = 1 + slot * 7
+    before = bytes(cpu2.ram[grass_mons:grass_mons + 20])
+    cpu2.run(syms["RandoRemapWildData"][1])
+    check("wild: untouched when randomizer is off",
+          bytes(cpu2.ram[grass_mons:grass_mons + 20]) == before)
+
+
+def apply_species_test(rom, syms, seed, species_map, trainer_map, pool, check):
+    """ApplyRandoSpecies is the single-species entry point the rod hook uses."""
+    template = primed(rom, syms, seed)
+    bank, entry = syms["ApplyRandoSpecies"]
+
+    def call(species, enabled):
+        cpu = Cpu(rom, bank)
+        if enabled:
+            cpu.ram[:] = template.ram
+        cpu.e = species
+        cpu.b = cpu.c = cpu.d = cpu.h = cpu.l = 0x5A  # canaries
+        cpu.run(entry)
+        return cpu.e, (cpu.b, cpu.c, cpu.h, cpu.l)
+
+    sample = pool[:5] + pool[-5:]
+    check("apply: maps through the table",
+          all(call(s, True)[0] == species_map[s] for s in sample))
+    check("apply: identity when randomizer off",
+          all(call(s, False)[0] == s for s in sample))
+    check("apply: NO_MON passes through", call(0, True)[0] == 0)
+    check("apply: out of range index passes through", call(0xBF, True)[0] == 0xBF)
+    check("apply: preserves bc and hl",
+          all(call(s, True)[1] == (0x5A, 0x5A, 0x5A, 0x5A) for s in sample))
+
+    # the trainer party hook goes through wram instead of a register
+    pbank, pentry = syms["RandoRemapPartySpecies"]
+    cur = syms["wCurPartySpecies"][1]
+
+    def call_party(species, enabled):
+        cpu = Cpu(rom, pbank)
+        if enabled:
+            cpu.ram[:] = template.ram
+        cpu.ram[cur] = species
+        cpu.run(pentry)
+        return cpu.ram[cur]
+
+    # the party hook goes through the opposing team table, not the wild one
+    check("party: maps wCurPartySpecies",
+          all(call_party(s, True) == trainer_map[s] for s in sample))
+    check("party: identity when randomizer off",
+          all(call_party(s, False) == s for s in sample))
+
+
+def unmap_test(rom, syms, seed, species_map, pool, check):
+    """RandoUnmapPokedexNum reads a gift back as the slot it came out of."""
+    template = primed(rom, syms, seed)
+    bank, entry = syms["RandoUnmapPokedexNum"]
+    dex = syms["wPokedexNum"][1]
+
+    def call(species, enabled):
+        cpu = Cpu(rom, bank)
+        if enabled:
+            cpu.ram[:] = template.ram
+        cpu.ram[dex] = species
+        cpu.run(entry)
+        return cpu.ram[dex]
+
+    check("unmap: inverts the map for every species in the pool",
+          all(call(species_map[s], True) == s for s in pool))
+    check("unmap: identity when randomizer off",
+          all(call(species_map[s], False) == species_map[s] for s in pool[:5]))
+    check("unmap: an index outside the pool stands for itself",
+          call(0xBF, True) == 0xBF)
+
+
+def rand_range_test(rom, syms, check):
+    """RandoRandRange is even across its range, not just inside it.
+
+    Plain modulo would leave the low end of an awkward range twice as likely, so
+    the counts, not merely the values, have to be checked.
+    """
+    bank, addr = syms["RandoRandRange"]
+
+    def draws(limit, count):
+        cpu = Cpu(rom, bank)
+        state = syms["sRandoRngState"][1]
+        for i in range(4):
+            cpu.ram[state + i] = (0x12345678 >> (8 * i)) & 0xFF
+        out = []
+        for _ in range(count):
+            cpu.c = limit
+            cpu.steps = 0  # the guard counts a whole run, not a whole session
+            cpu.run(addr)
+            out.append(cpu.a)
+        return out
+
+    for limit in (2, 16, 24, 50, 151):
+        seen = draws(limit, 400)
+        check(f"rand range {limit}: stays inside the range",
+              all(0 <= v < limit for v in seen), f"saw {min(seen)}..{max(seen)}")
+
+    # Only ranges above 128 skew enough to separate from sampling noise here:
+    # unfixed, 105 of the 151 starter sets draw twice as often as the other 46.
+    # Smaller ranges are biased too (24 by 10%, 50 by 20%), but showing that
+    # needs more draws than the interpreter can do in reasonable time.
+    n = 30_000
+    seen = draws(151, n)
+    counts = [seen.count(v) for v in range(151)]
+    expected = n / 151
+    worst = max(abs(c - expected) / expected for c in counts)
+    check("rand range 151: evenly spread", worst < 0.30,
+          f"worst bucket {worst:.0%} off expected, bias would be 41%")
+
+    check("rand range 0: terminates, gives 0", draws(0, 4) == [0] * 4)
+    check("rand range 1: terminates, gives 0", draws(1, 4) == [0] * 4)
+
+
+def primed(rom, syms, seed, off_flag=None):
+    """Build the tables once for repeated lookups."""
+    bank, entry = syms["EnsureSpeciesMap"]
+    cpu = Cpu(rom, bank)
+    set_seed(cpu, syms, seed)
+    if off_flag:
+        flags = [off_flag] if isinstance(off_flag, str) else off_flag
+        cpu.ram[syms["wRandoFlags"][1]] = 7 & ~sum(1 << RANDO_FLAG_BITS[f] for f in flags)
+    cpu.run(entry)
+    return cpu
+
+
+def palette_test(rom, syms, seed, check):
+    """Alt palette flags are rerolled per map, in two stages.
+
+    A map picks a density, then each of its 24 encounter slots rolls against it.
+    The table is fitted to the hand placed data, so the totals should land near
+    it: 44% of maps plain, about 17% of slots flagged overall.
+    """
+    bank, entry = syms["RandoRollWildPalettes"]
+    flags = syms["wWildMonPalettes"][1]
+
+    def roll(cur_map, off_flag=None):
+        cpu = Cpu(rom, bank)
+        set_seed(cpu, syms, seed)
+        if off_flag:
+            cpu.ram[syms["wRandoFlags"][1]] = 7 & ~(1 << RANDO_FLAG_BITS[off_flag])
+        cpu.ram[syms["wCurMap"][1]] = cur_map
+        cpu.ram[flags:flags + 3] = b"\xAB\xCD\xEF"  # must be overwritten
+        cpu.run(entry)
+        return bytes(cpu.ram[flags:flags + 3])
+
+    maps = [roll(m) for m in range(68)]
+    bits = [sum(bin(b).count("1") for b in m) for m in maps]
+    plain = sum(1 for b in bits if b == 0)
+    density = sum(bits) / (24 * len(bits))
+
+    check("palettes: a map always rolls the same flags",
+          roll(12) == roll(12))
+    check("palettes: different maps differ",
+          len({m for m in maps}) > len(maps) // 2,
+          f"only {len({m for m in maps})} distinct across {len(maps)} maps")
+    # the table has 7 of 16 entries at "never", and a sparse map can roll no
+    # slots by chance, so the plain share sits at or a little above 44%
+    check("palettes: plain maps land near the 44% the table asks for",
+          0.30 <= plain / len(maps) <= 0.62,
+          f"{plain} of {len(maps)} plain")
+    check("palettes: overall density lands near 17%",
+          0.10 <= density <= 0.26, f"{density:.1%}")
+    check("palettes: some map comes out heavily coloured",
+          max(bits) >= 12, f"densest map has {max(bits)} of 24")
+    check("palettes: the wild gate switches it off",
+          roll(12, "RANDO_POKEMON") == b"\xAB\xCD\xEF",
+          "flags were rerolled with wild randomization off")
+
+
+def category_lookup(cpu, syms, category, species):
+    if category == "wild":
+        cpu.e = species
+        cpu.run(syms["ApplyRandoSpecies"][1])
+        return cpu.e
+    if category == "trainer":
+        cpu.ram[syms["wCurOpponent"][1]] = 0
+        cpu.ram[syms["wCurPartySpecies"][1]] = species
+        cpu.run(syms["RandoRemapPartySpecies"][1])
+        return cpu.ram[syms["wCurPartySpecies"][1]]
+    cpu.a = species
+    cpu.run(syms["RandoStarterSpecies"][1])
+    return cpu.a
+
+
+def all_off_test(rom, syms, seed, pool, index_of, check):
+    """All three categories disabled must retain vanilla species."""
+    cpu = primed(rom, syms, seed, tuple(RANDO_FLAG_BITS))
+    for category in ("wild", "trainer", "starter"):
+        sample = [index_of["CHARMANDER"]] if category == "starter" else pool[:4] + pool[-4:]
+        check(f"all off: {category} unchanged",
+              all(category_lookup(cpu, syms, category, species) == species for species in sample))
+
+
+def gate_test(rom, syms, seed, species_map, trainer_map, pool, index_of, check):
+    """Disabling a category must leave the other two enabled."""
+    cpus = {flag: primed(rom, syms, seed, flag) for flag in (None, *RANDO_FLAG_BITS)}
+    def wild(species, flag=None):
+        return category_lookup(cpus[flag], syms, "wild", species)
+    def trainer(species, flag=None):
+        return category_lookup(cpus[flag], syms, "trainer", species)
+    def starter(species, flag=None):
+        return category_lookup(cpus[flag], syms, "starter", species)
+
+    sample = pool[:4] + pool[-4:]
+    starter1 = index_of["CHARMANDER"]  # STARTER1 is the constant for it
+
+    check("gate: wild off leaves the species alone",
+          all(wild(s, "RANDO_POKEMON") == s for s in sample))
+    check("gate: wild on still maps",
+          all(wild(s) == species_map[s] for s in sample))
+    check("gate: trainers off leaves opposing teams alone",
+          all(trainer(s, "RANDO_TRAINERS") == s for s in sample))
+    check("gate: trainers on still maps",
+          all(trainer(s) == trainer_map[s] for s in sample))
+    check("gate: starters off gives back the vanilla starter",
+          starter(starter1, "RANDO_STARTERS") == starter1)
+    check("gate: starters on still substitutes",
+          starter(starter1) != starter1)
+
+    # the bits must be independent, or one row on the options page silently
+    # switches off another category
+    check("gate: the wild flag does not reach opposing teams",
+          all(trainer(s, "RANDO_POKEMON") == trainer_map[s] for s in sample))
+    check("gate: the trainer flag does not reach the wild table",
+          all(wild(s, "RANDO_TRAINERS") == species_map[s] for s in sample))
+    check("gate: the starter flag reaches neither table",
+          all(wild(s, "RANDO_STARTERS") == species_map[s] for s in sample)
+          and all(trainer(s, "RANDO_STARTERS") == trainer_map[s]
+                  for s in sample))
+
+
+def parse_starter_sets():
+    """The emitted starter sets, as triples of species constant names."""
+    text = (ROOT / "data/randomizer/species_pool.asm").read_text()
+    sets = []
+    for line in text.split("RandoStarterTriples::")[1].splitlines():
+        s = line.split(";")[0].strip()
+        if s.startswith("assert_table_length"):
+            break
+        m = re.match(r"^db\s+(\w+)\s*,\s*(\w+)\s*,\s*(\w+)$", s)
+        if m:
+            sets.append((m.group(1), m.group(2), m.group(3)))
+    return sets
+
+
+def starter_sets_test(rom, syms, seed, starters, check):
+    """Re-derive the rules from the source data, not from the generator."""
+    from generate_species_pool import (parse_base_stat_files, parse_species_types,
+                                       parse_type_chart, make_beats, parse_evolutions,
+                                       parse_species_constants, flatten,
+                                       STARTER_SET_PIECES, EEVEELUTIONS)
+    sets = parse_starter_sets()
+    types = parse_species_types(parse_base_stat_files())
+    beats = make_beats(types, parse_type_chart())
+    evolved = {flatten(v) for v in parse_evolutions().values() if v}
+    pieces = {tuple(m) for _, m in STARTER_SET_PIECES}
+    generated = [s for s in sets if s not in pieces]
+    legendary = {"MOLTRES", "ARTICUNO", "ZAPDOS", "MEWTWO", "MEW"}
+
+    check("starters: 151 sets emitted", len(sets) == 151, f"got {len(sets)}")
+    # Each slot must be beaten by the *next* one, because Oak's Lab hands the
+    # rival the next slot along and he is meant to have the advantage.
+    bad = [s for s in generated
+           if not (beats(s[1], s[0]) and beats(s[2], s[1]) and beats(s[0], s[2]))]
+    check("starters: every generated set is a cycle the rival wins", not bad,
+          "; ".join(" < ".join(s) for s in bad[:3]))
+    pairs = [frozenset((s[i], s[j])) for s in sets
+             for i in range(3) for j in range(i + 1, 3)]
+    check("starters: no pair of species repeats across sets",
+          len(pairs) == len(set(pairs)))
+    check("starters: no evolved species outside the Eeveelutions",
+          all(flatten(x) not in evolved or x in EEVEELUTIONS
+              for s in generated for x in s))
+    check("starters: Ditto never appears", all("DITTO" not in s for s in sets))
+    # the one set whose right answer is known independently of the type chart
+    check("starters: the vanilla set keeps its original order",
+          ("CHARMANDER", "SQUIRTLE", "BULBASAUR") in set(sets))
+    check("starters: legendaries only in their own set",
+          all(not (legendary & set(s)) for s in generated))
+
+    # and the set the rom actually chose is one of them
+    name_of = parse_species_constants()
+    index = {v: k for k, v in name_of.items()}
+    chosen = tuple(name_of.get(b, f"?{b}") for b in starters)
+    check("starters: the chosen set is one of the emitted sets", chosen in set(sets),
+          " > ".join(chosen))
+    check("starters: same seed picks the same set",
+          generate(rom, syms, seed)[2] == starters)
+
+
+def rival_chain_test(rom, syms, seed, starters, check):
+    """The rival's starter must follow its own evolution line across his battles."""
+    name_of = parse_species_constants()
+    index = {v: k for k, v in name_of.items()}
+    bank, entry = syms["RandoRemapPartySpecies"][0], syms["RandoRemapPartySpecies"][1]
+
+    def call(species, opponent, rival_starter):
+        cpu = Cpu(rom, bank)
+        set_seed(cpu, syms, seed)
+        cpu.ram[syms["hLoadedROMBank"][1]] = bank
+        cpu.ram[syms["wCurOpponent"][1]] = opponent
+        cpu.ram[syms["wRivalStarter"][1]] = rival_starter
+        cpu.ram[syms["wCurPartySpecies"][1]] = species
+        cpu.run(entry)
+        return cpu.ram[syms["wCurPartySpecies"][1]]
+
+    # trainer class ids from the constants, offset into opponent ids
+    tc = (ROOT / "constants/trainer_constants.asm").read_text()
+    off = int(re.search(r"DEF OPP_ID_OFFSET\s+EQU\s+(\d+)", tc).group(1))
+    rival2 = off + int(re.search(r"trainer_const RIVAL2\s*;\s*\$([0-9A-Fa-f]+)", tc).group(1), 16)
+
+    his = starters[0]  # the calls below say he took STARTER1
+    stage1 = call(index["CHARMELEON"], rival2, index["CHARMANDER"])
+    stage2 = call(index["CHARIZARD"], rival2, index["CHARMANDER"])
+    base = call(index["CHARMANDER"], rival2, index["CHARMANDER"])
+
+    evo = parse_starter_evolutions(rom, syms)
+    check("rival: base stage is his starter", base == his,
+          f"{name_of.get(base)} vs {name_of.get(his)}")
+    check("rival: second stage is its evolution", stage1 == evo(his),
+          f"{name_of.get(stage1)} vs {name_of.get(evo(his))}")
+    check("rival: third stage is the one after", stage2 == evo(evo(his)),
+          f"{name_of.get(stage2)} vs {name_of.get(evo(evo(his)))}")
+    # a non-rival opponent must not get the substitution
+    ordinary = call(index["CHARMELEON"], 0, index["CHARMANDER"])
+    check("rival: ordinary trainers are unaffected", ordinary != stage1 or evo(his) == 0)
+
+
+def parse_starter_evolutions(rom, syms):
+    """RandoEvolvesTo straight out of the rom."""
+    bank, addr = syms["RandoEvolvesTo"]
+    base = bank * 0x4000 + (addr - 0x4000)
+    def evo(species):
+        nxt = rom[base + species]
+        return nxt if nxt else species
+    return evo
+
+
+def species_hooks_test(rom, syms, check):
+    """Run script paths up to their UI or party-allocation boundaries."""
+    ids = {name: index for index, name in parse_species_constants().items()}
+    template = primed(rom, syms, "HOOKTEST")
+    species_map = generate(rom, syms, "HOOKTEST")[0]
+
+    def fresh():
+        cpu = Cpu(rom, 1)
+        cpu.ram[:] = template.ram
+        return cpu
+
+    def until(cpu, entry, stop, ui=False):
+        cpu.bank, cpu.pc = syms[entry]
+        cpu.ram[syms["hLoadedROMBank"][1]] = cpu.bank
+        cpu.sp = 0xDFFF
+        cpu.push(0xF000)
+        for _ in range(100000):
+            here = (0 if cpu.pc < 0x4000 else cpu.bank, cpu.pc)
+            if here == syms[stop]:
+                return
+            if ui and here in (syms["DisplayPokedex"], syms["PrintText"], syms["YesNoChoice"]):
+                if here == syms["DisplayPokedex"]:
+                    cpu.ram[syms["wCurPartySpecies"][1]] = cpu.a
+                if here == syms["YesNoChoice"]:
+                    cpu.setf(z=True)
+                cpu.pc = cpu.pop()
+            else:
+                cpu.step()
+        raise AssertionError(f"{entry} never reached {stop}")
+
+    for name in ("HITMONLEE", "HITMONCHAN"):
+        cpu = fresh()
+        until(cpu, f"FightingDojo{name.title()}PokeBallText.GetMon", "SetPokedexOwnedFlag", ui=True)
+        check(f"gift: {name} preview and delivery agree",
+              cpu.ram[syms["wCurPartySpecies"][1]] == species_map[ids[name]])
+
+    for name in ("LAPRAS", "OMANYTE", "KABUTO", "AERODACTYL", "EEVEE", "MAGIKARP"):
+        cpu = fresh()
+        cpu.ram[syms["wPartyCount"][1]] = 6
+        cpu.ram[syms["wBoxCount"][1]] = 20
+        cpu.b, cpu.c = ids[name], 30
+        until(cpu, "GivePokemon", "_GivePokemon.boxFull")
+        check(f"gift: full box leaves {name} unmapped",
+              cpu.ram[syms["wCurPartySpecies"][1]] == ids[name])
+        cpu.ram[syms["wPartyCount"][1]] = 0
+        cpu.b, cpu.c = ids[name], 30
+        until(cpu, "GivePokemon", "SetPokedexOwnedFlag")
+        check(f"gift: {name} retry maps once",
+              cpu.ram[syms["wCurPartySpecies"][1]] == species_map[ids[name]])
+
+    cpu = fresh()
+    cur = syms["wCurOpponent"][1]
+    cpu.ram[cur] = ids["SNORLAX"]
+    until(cpu, "InitOpponent", "InitBattleCommon")
+    check("static: Snorlax remaps while its event identity stays intact",
+          cpu.ram[syms["wCurPartySpecies"][1]] == species_map[ids["SNORLAX"]] and
+          cpu.ram[cur] == ids["SNORLAX"])
+    cpu = fresh()
+    count = syms["wSuperRodCount"][1]
+    entries = bytes((3, 10, ids["MAGIKARP"], 15, ids["POLIWAG"], 20, ids["GOLDEEN"]))
+    cpu.ram[count:count + len(entries)] = entries
+    cpu.bank = syms["RandoRemapSuperRodData"][0]
+    cpu.run(syms["RandoRemapSuperRodData"][1])
+    check("fishing: browser species map once and retain their levels",
+          bytes(cpu.ram[count:count + 7]) == bytes((3, 10, species_map[ids["MAGIKARP"]],
+                15, species_map[ids["POLIWAG"]], 20, species_map[ids["GOLDEEN"]])))
+    cpu = fresh()
+    cpu.bank = syms["RandoRemapTrade"][0]
+    cpu.ram[syms["wInGameTradeGiveMonSpecies"][1]] = ids["ABRA"]
+    cpu.ram[syms["wInGameTradeReceiveMonSpecies"][1]] = ids["MR_MIME"]
+    cpu.run(syms["RandoRemapTrade"][1])
+    check("trade: both requested and offered species follow the wild mapping",
+          cpu.ram[syms["wInGameTradeGiveMonSpecies"][1]] == species_map[ids["ABRA"]] and
+          cpu.ram[syms["wInGameTradeReceiveMonSpecies"][1]] == species_map[ids["MR_MIME"]])
+
+
+def presentation_test(rom, syms, check):
+    """Execute every text selector with vanilla, disabled, and enabled states."""
+    wrappers = ("MagikarpOffer", "SnorlaxWokeUp", "SnorlaxCalmedDown",
+                "SnorlaxWentBackToSleep", "HitmonleeOffer", "HitmonchanOffer",
+                "LaprasDescription", "LaprasAlready", "OmanytePaper", "KabutoPaper")
+    for suffix in wrappers:
+        name = f"Rando{suffix}Text"
+        for seed, flags in ((False, 7), (True, 0), (True, 6), (True, 1), (True, 7)):
+            bank, entry = syms[name]
+            cpu = Cpu(rom, bank)
+            if seed:
+                set_seed(cpu, syms, "TEXTTEST")
+            cpu.ram[syms["wRandoFlags"][1]] = flags
+            assert cpu.rd(entry) == 8  # TX_ASM: the text engine enters the following code
+            cpu.pc = entry + 1
+            for _ in range(100):
+                if cpu.pc == syms["PrintText"][1]:
+                    break
+                cpu.step()
+            else:
+                raise AssertionError(f"{name} did not select a text")
+            selected = "randomized" if seed and flags & 1 else "original"
+            check(f"text: {suffix}, seed={seed}, flags={flags} uses {selected}",
+                  cpu.get_hl() == syms[f"{name}.{selected}"][1])
+
+
+def settings_runtime_test(rom, syms, check):
+    cpu = Cpu(rom, syms["RandoSettingArrowCoord"][0])
+    tilemap = syms["wTileMap"][1]
+    for mask in range(8):
+        for row in range(3):
+            cpu.d, cpu.e = mask, row
+            cpu.run(syms["RandoSettingArrowCoord"][1])
+            column = 10 if mask & (1 << row) else 14
+            check(f"settings: flags {mask:03b}, row {row} arrow matches positive bit",
+                  cpu.get_hl() == tilemap + (3 + row * 2) * 20 + column)
+    cpu.bank = syms["DisplayNamingScreenWrap.checkSeedLength"][0]
+    cpu.ram[syms["wNamingScreenNameLength"][1]] = 8
+    buf = syms["wStringBuffer"][1]
+    cpu.ram[buf:buf + 9] = encode_seed("EIGHTCHR") + b"\x50"
+    cpu.set_hl(buf + 8)
+    cpu.run(syms["DisplayNamingScreenWrap.checkSeedLength"][1])
+    check("seed UI: ninth character is rejected", cpu.ram[buf + 8] == 0x50)
+
+
+def settings_screen_test(check):
+    """The settings screen's cursors must line up with its own labels.
+
+    The screen draws ON and OFF from a text block and places arrows using
+    a coordinate table. Text is placed at
+    hlcoord 1, 1, so a character at string index i sits at screen x = 1 + i, and
+    the cursor goes one column to its left -- at x = i. <NEXT> moves two rows,
+    not one, so line n of the block lands at y = 1 + 2n.
+    """
+    src = (ROOT / "engine/randomizer/settings.asm").read_text()
+
+    block = re.search(r"RandoSettingsText:\n(.*?)(?:\n\n|\Z)", src, re.S)
+    lines = re.findall(r'(?:db|next)\s+"(.*?)@?"', block.group(1)) if block else []
+    # Word boundaries, so a label that happens to contain the letters -- POKEMON
+    # ends in ON -- is not mistaken for the toggle sitting next to it.
+    def toggle(text, word):
+        m = re.search(rf"\b{word}\b", text)
+        return m.start() if m else None
+
+    rows = [(i, t) for i, t in enumerate(lines)
+            if toggle(t, "ON") is not None and toggle(t, "OFF") is not None]
+
+    cursors = [(int(x), int(y)) for x, y in
+               re.findall(r"dwcoord (\d+), (\d+)",
+                          re.search(r"RandoSettingCursors:\n(.*?)(?:\n\n|\Z)", src, re.S).group(1))]
+    confirm = re.search(r"DEF RANDO_CONFIRM_ARROW_Y EQU (\d+)", src)
+    m = re.search(r"DEF RANDO_NUM_SETTINGS EQU (\d+)",
+                  (ROOT / "constants/ram_constants.asm").read_text())
+    n = int(m.group(1)) if m else -1
+
+    check("settings screen: a row of text per setting",
+          len(rows) == n, f"{len(rows)} rows of text, RANDO_NUM_SETTINGS is {n}")
+    check("settings screen: an on/off cursor pair per setting",
+          len(cursors) == 2 * n, f"{len(cursors)} cursors for {n} settings")
+    if len(rows) != n or len(cursors) != 2 * n:
+        return
+
+    for row, (line, text) in enumerate(rows):
+        y = 1 + 2 * line  # placed at hlcoord 1, 1, and <NEXT> is two rows
+        want = [(toggle(text, "ON"), y), (toggle(text, "OFF"), y)]
+        got = cursors[row * 2:row * 2 + 2]
+        label = text.strip().split(" ")[0]
+        check(f"settings screen: {label} cursors sit by its own labels",
+              got == want, f"table says {got}, text wants {want}")
+
+    start_line = next(i for i, t in enumerate(lines) if t.strip() == "START")
+    check("settings screen: the confirm arrow is on the START row",
+          confirm and int(confirm.group(1)) == 1 + 2 * start_line,
+          f"arrow y is {confirm.group(1) if confirm else None}, "
+          f"START is at y {1 + 2 * start_line}")
+
+
+def player_starter_test(rom, syms, consts, check):
+    """Oak's Lab records which ball was opened rather than the species inside.
+
+    wPlayerStarter has to stay positional: StarterToPartyID compares against it
+    to pick the rival's team, and the shuffle moves the species out from under
+    it. The routine runs in a normal game too, so the ball order and the
+    STARTER1..3 order have to agree or it changes vanilla behaviour.
+    """
+    name_of = parse_species_constants()
+    index_of = {v: k for k, v in name_of.items()}
+    src = (ROOT / "constants/pokemon_constants.asm").read_text()
+    slots = [index_of[re.search(rf"DEF STARTER{n} EQU (\w+)", src).group(1)]
+             for n in (1, 2, 3)]
+
+    bank, entry = syms["RandoRecordPlayerStarter"]
+
+    def recorded(ball):
+        cpu = Cpu(rom, bank)
+        cpu.ram[syms["wSpriteIndex"][1]] = ball
+        cpu.run(entry)
+        return cpu.ram[syms["wPlayerStarter"][1]]
+
+    balls = [consts[f"OAKSLAB_{mon}_POKE_BALL"]
+             for mon in ("CHARMANDER", "SQUIRTLE", "BULBASAUR")]
+    got = [recorded(b) for b in balls]
+    check("starter slot: each ball records its own slot", got == slots,
+          f"got {got}, want {slots}")
+    check("starter slot: the slots still are the vanilla starters",
+          [name_of[s] for s in slots] == ["CHARMANDER", "SQUIRTLE", "BULBASAUR"],
+          f"STARTER1..3 are {[name_of.get(s) for s in slots]}")
+    check("starter slot: an unknown sprite falls to the third ball",
+          recorded(0xFF) == slots[2])
+
+
+def options_page5_test(check):
+    """Page 5 owns the RANDOM row again, and its tables have to stay aligned."""
+    src = (ROOT / "engine/menus/options_menu3.asm").read_text()
+    m = re.search(r"DEF OPTIONS_PAGE_5_COUNT EQU (\d+)", src)
+    rows = re.findall(r'next\s+"( [A-Z]+.*?)@?"', src)
+    entries = re.findall(r"db\s+(\d+)\s*,\s*(\d+)\s*,\s*(\w+)(?:\s*%\s*8)?\s*\n", src)
+    check("options: page 5's count matches its rows and data",
+          m and int(m.group(1)) == len(rows) == len(entries),
+          f"count {m.group(1) if m else '?'}, {len(rows)} rows, {len(entries)} entries")
+
+    # RANDOM is set when on, so its cursor columns run the opposite way to the
+    # _OFF flags around it.
+    for text, (set_x, clear_x, name) in zip(rows, entries):
+        if name != "BIT_RANDOMIZER":
+            continue
+        check("options: RANDOM row columns match its labels",
+              (int(set_x), int(clear_x)) == (text.index("ON"), text.index("OFF")),
+              f"data says {set_x}/{clear_x}, text puts ON at {text.index('ON')} "
+              f"and OFF at {text.index('OFF')}")
+
+
+def main():
+    rom_path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "pokered.gbc"
+    sym_path = rom_path.with_suffix(".sym")
+    rom = rom_path.read_bytes()
+    syms = load_symbols(sym_path)
+    pool, win_lo, win_hi, hm_learners, anchors = parse_pool()
+    poolset = set(pool)
+    pos_of = {s: i for i, s in enumerate(pool)}
+
+    def in_window(original, replacement):
+        """The replacement must sit inside the original position's window."""
+        return win_lo[pos_of[original]] <= pos_of[replacement] <= win_hi[pos_of[original]]
+
+
+    from generate_species_pool import parse_species_constants, LEGENDARY_DEX
+    name_of = parse_species_constants()
+    index_of = {v: k for k, v in name_of.items()}
+    legendary_names = {n: index_of[n] for n in
+                       ("MEWTWO", "MEW", "ARTICUNO", "ZAPDOS", "MOLTRES")}
+    legendaries = set(legendary_names.values())
+    assert len(LEGENDARY_DEX) == len(legendaries), "legendary lists disagree"
+
+    failures = []
+
+    def check(name, ok, detail=""):
+        print(f"  [{'PASS' if ok else 'FAIL'}] {name}{(' -- ' + detail) if detail and not ok else ''}")
+        if not ok:
+            failures.append(name)
+
+    print(f"rom: {rom_path.name}   pool: {len(pool)} species\n")
+
+    seeds = [1, 0x12345678, 0xDEADBEEF, 0xFFFF, 0xA5A5A5A5]
+    seeds += [(i * 0x9E3779B1) & 0xFFFFFFFF for i in range(1, 26)]
+    maps, trainer_maps, starter_sets = {}, {}, {}
+    for seed in seeds:
+        m, mt, starters, steps = generate(rom, syms, seed)
+        maps[seed] = m
+        trainer_maps[seed] = mt
+        starter_sets[seed] = starters
+        print(f"seed ${seed:08X}  ({steps:,} instructions)")
+        images = [m[s] for s in pool]
+        check("bijection over pool", sorted(images) == sorted(pool),
+              f"{len(set(images))} distinct of {len(pool)}")
+        check("replacement within base-stat window",
+              all(in_window(s, m[s]) for s in pool))
+        non_pool = [i for i in range(1, 191) if i not in poolset]
+        check("non-pool species map to themselves", all(m[i] == i for i in non_pool))
+        check("not the identity permutation", any(m[s] != s for s in pool),
+              "every species mapped to itself")
+        check("legendaries neither given out nor replaced",
+              all(i not in poolset and m[i] == i for i in legendaries),
+              ", ".join(n for n, i in legendary_names.items()
+                        if i in poolset or m[i] != i))
+        # the trainer table must be just as valid, and must not echo the wild one
+        check("trainer table is its own bijection",
+              sorted(mt[s] for s in pool) == sorted(pool))
+        check("trainer table respects the window",
+              all(in_window(s, mt[s]) for s in pool))
+        check("trainer table differs from the wild one",
+              sum(1 for s in pool if mt[s] != m[s]) > len(pool) // 2,
+              f"only {sum(1 for s in pool if mt[s] != m[s])} of {len(pool)} differ")
+        for bit, move in enumerate(("CUT", "SURF", "STRENGTH")):
+            reachable = [hm_learners[m[pool[p]]] & (1 << bit) for p in anchors]
+            check(f"a catchable mon can learn {move}", any(reachable))
+        print()
+
+    m1, _, _, _ = generate(rom, syms, 0x12345678)
+    check("deterministic (same seed twice)", m1 == maps[0x12345678])
+    distinct = len({maps[s] for s in seeds})
+    check("different seeds give different maps", distinct == len(seeds),
+          f"only {distinct} distinct maps from {len(seeds)} seeds")
+
+    print("\nwild encounter remap")
+    wild_data_test(rom, syms, 0x12345678, maps[0x12345678], check)
+
+    print("\nsingle species lookup (rod hook)")
+    apply_species_test(rom, syms, 0x12345678, maps[0x12345678],
+                       trainer_maps[0x12345678], pool, check)
+
+    print("\ninverse lookup (prize king)")
+    unmap_test(rom, syms, 0x12345678, maps[0x12345678], pool, check)
+
+    print("\nrandom range distribution")
+    rand_range_test(rom, syms, check)
+
+    print("\nwild alt palettes")
+    palette_test(rom, syms, 0x12345678, check)
+
+    print("\neverything off")
+    all_off_test(rom, syms, 0x12345678, pool, index_of, check)
+
+    print("\ncategory gates")
+    gate_test(rom, syms, 0x12345678, maps[0x12345678],
+              trainer_maps[0x12345678], pool, index_of, check)
+
+    print("\nnew game gate")
+    new_game_test(rom, syms, check)
+    cache_key_test(rom, syms, check)
+    save_lifecycle_test(rom, syms, check)
+
+    print("\nstarter sets")
+    starter_sets_test(rom, syms, 0x12345678, starter_sets[0x12345678], check)
+
+    print("\nrival starter continuity")
+    rival_chain_test(rom, syms, 0x12345678, starter_sets[0x12345678], check)
+    player_starter_test(rom, syms, load_constants(sym_path), check)
+
+    print("\nsettings screen wiring")
+    settings_screen_test(check)
+    options_page5_test(check)
+    settings_runtime_test(rom, syms, check)
+    species_hooks_test(rom, syms, check)
+    presentation_test(rom, syms, check)
+
+    fixed = sum(1 for s in pool if maps[0x12345678][s] == s)
+    print(f"\n  (seed $12345678 leaves {fixed}/{len(pool)} species unchanged)")
+
+    print(f"\n{'ALL CHECKS PASSED' if not failures else 'FAILURES: ' + ', '.join(failures)}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
