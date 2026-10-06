@@ -1095,6 +1095,51 @@ def species_hooks_test(rom, syms, check):
           cpu.ram[syms["wInGameTradeReceiveMonSpecies"][1]] == species_map[ids["MR_MIME"]])
 
 
+def prize_king_test(rom, syms, check):
+    """Run recognition, name loading and dialogue selection up to the learnset UI."""
+    ids = {name: index for index, name in parse_species_constants().items()}
+    template = primed(rom, syms, "AAAA")
+    pool = parse_pool()[0]
+    table = syms["sRandoShuffle"][1]
+    bank, addr = syms["MonsterNames"]
+    names = bank * 0x4000 + addr - 0x4000
+    prizes = ("Jynx", "Electabuzz", "Tangela", "Dratini", "Ditto", "Porygon")
+    for prize in prizes:
+        original = ids[prize.upper()]
+        mapped = template.ram[table + pool.index(original)]
+        for seed, flags in ((False, 7), (True, 0), (True, 6), (True, 1), (True, 7)):
+            randomized = seed and flags & 1
+            actual = mapped if randomized else original
+            cpu = Cpu(rom, 1)
+            cpu.ram[:] = template.ram
+            if not seed:
+                cpu.ram[syms["wRandoSeedText"][1]] = 0
+            cpu.ram[syms["wRandoFlags"][1]] = flags
+            cpu.ram[syms["wCurPartySpecies"][1]] = actual
+            cpu.bank, cpu.pc = syms["GameCornerPrizeRoomPrizeKingText.checkPrize"]
+            cpu.ram[syms["hLoadedROMBank"][1]] = cpu.bank
+            printed = []
+            for _ in range(10000):
+                here = (0 if cpu.pc < 0x4000 else cpu.bank, cpu.pc)
+                if here == syms["IndexToPokedex"]:
+                    break
+                if here == syms["PrintText"]:
+                    buf = syms["wNameBuffer"][1]
+                    printed.append(((cpu.bank, cpu.get_hl()), bytes(cpu.ram[buf:buf + 10])))
+                    cpu.pc = cpu.pop()  # Stub only the text UI; name loading runs normally.
+                else:
+                    cpu.step()
+            else:
+                raise AssertionError("Prize King did not reach the learnset lookup")
+            text = "RandoPrizeKingGenericText" if randomized else f"{prize}PrizeKingText"
+            expected_name = rom[names + (actual - 1) * 10:names + actual * 10]
+            check(f"Prize King: {prize}, seed={seed}, flags={flags} dialogue and name",
+                  printed == [(syms[text], expected_name)])
+            check(f"Prize King: {prize}, seed={seed}, flags={flags} unlocks selected species",
+                  cpu.ram[syms["wPokedexNum"][1]] == actual and
+                  cpu.ram[syms["wCurPartySpecies"][1]] == actual)
+
+
 def presentation_test(rom, syms, check):
     """Execute every text selector with vanilla, disabled, and enabled states."""
     wrappers = ("MagikarpOffer", "SnorlaxWokeUp", "SnorlaxCalmedDown",
@@ -1128,7 +1173,7 @@ def settings_runtime_test(rom, syms, check):
         for row in range(3):
             cpu.d, cpu.e = mask, row
             cpu.run(syms["RandoSettingArrowCoord"][1])
-            column = 10 if mask & (1 << row) else 14
+            column = 11 if mask & (1 << row) else 15
             check(f"settings: flags {mask:03b}, row {row} arrow matches positive bit",
                   cpu.get_hl() == tilemap + (3 + row * 2) * 20 + column)
     cpu.bank = syms["DisplayNamingScreenWrap.checkSeedLength"][0]
@@ -1184,6 +1229,9 @@ def settings_screen_test(check):
         label = text.strip().split(" ")[0]
         check(f"settings screen: {label} cursors sit by its own labels",
               got == want, f"table says {got}, text wants {want}")
+        label_end = 1 + text.index(label) + len(label)
+        check(f"settings screen: {label} has a gap before the arrow and fits the border",
+              got[0][0] > label_end and 1 + len(text) <= 19)
 
     start_line = next(i for i, t in enumerate(lines) if t.strip() == "START")
     check("settings screen: the confirm arrow is on the START row",
@@ -1359,6 +1407,7 @@ def main():
     options_page5_test(check)
     settings_runtime_test(rom, syms, check)
     species_hooks_test(rom, syms, check)
+    prize_king_test(rom, syms, check)
     presentation_test(rom, syms, check)
 
     fixed = sum(1 for s in pool if maps[0x12345678][s] == s)

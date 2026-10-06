@@ -41,13 +41,13 @@ GameCornerPrizeRoomPrizeKingText:
 	call LoadGBPal
 	pop af
 	jr c, .doneNoPress
+.checkPrize
 	ld a, [wCurPartySpecies]
 	ld [wPokedexNum], a
 	callfar RandoUnmapPokedexNum ; PureRGBnote: ADDED: randomizer mode
 	callfar IsMonAPrizePokemon
 	ld hl, .wrongMon
 	jr nc, .printDone
-	call GetMonName
 	ld a, [wPokedexNum]
 	ld hl, PrizeKingTextOrder
 	call IsInSingleByteArray
@@ -58,6 +58,9 @@ GameCornerPrizeRoomPrizeKingText:
 	add hl, bc
 	add hl, bc
 	add hl, bc
+	ld d, h
+	ld e, l
+	callfar RandoSelectPrizeKingText ; PureRGBnote: ADDED: randomizer mode
 	rst _PrintText
 	ld a, [wCurPartySpecies] ; the learnset is unlocked for the
 	ld [wPokedexNum], a      ; mon actually in hand, not for the slot it came from.
@@ -117,6 +120,10 @@ DittoPrizeKingText:
 	text_far_end _DittoPrizeKingText
 PorygonPrizeKingText:
 	text_far_end _PorygonPrizeKingText
+
+; PureRGBnote: ADDED: randomizer mode. Keep the selector's text in this bank.
+RandoPrizeKingGenericText::
+	text_far_end _RandoPrizeKingText
 
 GameCornerPRizeRoomPrizeVendorText:
 	text_asm

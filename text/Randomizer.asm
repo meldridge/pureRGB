@@ -119,3 +119,12 @@ _RandoKabutoPaperText::
 	cont "a fossil will"
 	cont "not go unnoticed."
 	done
+
+_RandoPrizeKingText::
+	text "@"
+	text_ram_namebuffer
+	text " is a"
+	line "fine prize!"
+	para "Let's take a look"
+	line "at its moves!"
+	done

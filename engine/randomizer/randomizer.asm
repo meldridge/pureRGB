@@ -556,7 +556,7 @@ RandoCopyBytes:
 	ret
 
 ; PureRGBnote: ADDED: randomizer mode. Keep original dialogue unless the
-; POKEMON category is enabled. Both text pointers belong to this ROM bank.
+; POKEMON category is enabled. Both text pointers must belong to the same bank.
 ; hl = original text, de = randomizer text; returns hl = selected text.
 RandoSelectPokemonText::
 	call RandoEnabled
@@ -571,6 +571,19 @@ RandoSelectPokemonText::
 RandoPrintPokemonText:
 	call RandoSelectPokemonText
 	jp PrintText
+
+; PureRGBnote: ADDED: randomizer mode.
+; de = vanilla prize text in the caller's bank; returns hl in that same bank.
+; Recognition uses the original prize species, but dialogue names the mon in
+; hand. wNamedObjectIndex aliases wPokedexNum, so restore it after text lookup.
+RandoSelectPrizeKingText::
+	ld h, d
+	ld l, e
+	ld de, RandoPrizeKingGenericText
+	call RandoSelectPokemonText
+	ld a, [wCurPartySpecies]
+	ld [wNamedObjectIndex], a
+	jp GetMonName ; preserves the selected text pointer in hl
 
 RandoMagikarpOfferText::
 	text_asm

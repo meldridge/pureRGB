@@ -233,17 +233,17 @@ RandoSettingSlot:
 
 ; On and off cursor positions for each category row, in pairs.
 RandoSettingCursors:
-	dwcoord 10, 3
-	dwcoord 14, 3
-	dwcoord 10, 5
-	dwcoord 14, 5
-	dwcoord 10, 7
-	dwcoord 14, 7
+	dwcoord 11, 3
+	dwcoord 15, 3
+	dwcoord 11, 5
+	dwcoord 15, 5
+	dwcoord 11, 7
+	dwcoord 15, 7
 
 ; next moves two rows: settings at 3, 5, 7 and confirmation at 9.
 RandoSettingsText:
 	db   "  RANDOMIZER"
-	next " POKEMON  ON  OFF"
-	next " TRAINERS ON  OFF"
-	next " STARTERS ON  OFF"
+	next " POKEMON   ON  OFF"
+	next " TRAINERS  ON  OFF"
+	next " STARTERS  ON  OFF"
 	next " START@"
