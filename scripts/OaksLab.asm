@@ -306,8 +306,10 @@ OaksLabRivalChoosesStarterScript:
 	call HideObject
 	call Delay3
 	ld a, [wRivalStarterTemp]
-	ld [wRivalStarter], a
+	ld [wRivalStarter], a ; which of the three he took, used to pick his party later
 	ld [wCurPartySpecies], a
+	callfar RandoRemapCurStarter ; PureRGBnote: ADDED: randomizer mode. name him the mon he'll actually field
+	ld a, [wCurPartySpecies]
 	ld [wNamedObjectIndex], a
 	call GetMonName
 	ld a, OAKSLAB_RIVAL
@@ -751,6 +753,7 @@ OaksLabSelectedPokeBallScript:
 	ld [wRivalStarterBallSpriteIndex], a
 	ld a, b
 	ld [wSpriteIndex], a
+	callfar RandoRemapStarters ; PureRGBnote: ADDED: randomizer mode
 	CheckEvent EVENT_GOT_STARTER
 	jp nz, OaksLabLastMonScript
 	CheckEventReuseA EVENT_OAK_ASKED_TO_CHOOSE_MON
@@ -781,12 +784,28 @@ OaksLabShowPokeBallPokemonScript:
 	call ReloadMapData
 	ld c, 10
 	rst DelayFrames
+; The lines below name a species and its
+; type, so a generic prompt is needed once the starters move.
+	callfar RandoStartersRandomizedFar ; PureRGBnote: ADDED: randomizer mode
+	ld a, e
+	and a
+	jr nz, OaksLabYouWantRandomizedText
 	ld a, [wSpriteIndex]
 	cp OAKSLAB_CHARMANDER_POKE_BALL
 	jr z, OaksLabYouWantCharmanderText
 	cp OAKSLAB_SQUIRTLE_POKE_BALL
 	jr z, OaksLabYouWantSquirtleText
 	jr OaksLabYouWantBulbasaurText
+
+OaksLabYouWantRandomizedText:
+	ld a, [wCurPartySpecies]
+	ld [wNamedObjectIndex], a
+	call GetMonName
+	ld hl, .Text
+	jr OaksLabMonChoiceMenu
+.Text:
+	text_far _OaksLabYouWantRandomizedText
+	text_end
 
 OaksLabYouWantCharmanderText:
 	ld hl, .text
@@ -812,8 +831,8 @@ OaksLabMonChoiceMenu:
 	ld [wDoNotWaitForButtonPressAfterDisplayingText], a
 	call YesNoChoice ; yes/no menu
 	jr nz, OaksLabMonChoiceEnd
+	callfar RandoRecordPlayerStarter ; PureRGBnote: ADDED: randomizer mode. records the ball, not the species
 	ld a, [wCurPartySpecies]
-	ld [wPlayerStarter], a
 	ld [wNamedObjectIndex], a
 	call GetMonName
 	ld a, [wSpriteIndex]

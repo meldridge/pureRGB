@@ -383,9 +383,15 @@ CallHome:
 .dad
 	ld a, [wPlayerStarter]
 	ld [wNamedObjectIndex], a
+	callfar RandoRemapNamedObject ; PureRGBnote: ADDED: randomizer mode
 	call GetMonName
 	ld hl, CeladonMartCallDadText
 	rst _PrintText
+	callfar RandoStartersRandomizedFar ; PureRGBnote: ADDED: randomizer mode
+	ld a, e
+	and a
+	ld hl, CeladonMartCallDadRandomizedText
+	jr nz, .dadPart2
 	ld a, [wPlayerStarter]
 	cp STARTER3
 	ld hl, CeladonMartCallDadBulbasaurText
@@ -503,6 +509,7 @@ CallOak:
 	call PlayMusic
 	ld a, [wPlayerStarter]
 	ld [wNamedObjectIndex], a
+	callfar RandoRemapNamedObject ; PureRGBnote: ADDED: randomizer mode
 	call GetMonName
 	ld hl, CeladonMartCallOakText
 	rst _PrintText
@@ -602,3 +609,6 @@ CeladonMartCallRivalText3map:
 
 CeladonMartCallRivalText4:
 	text_far_end _CeladonMartCallRivalText4
+
+CeladonMartCallDadRandomizedText:
+	text_far_end _CeladonMartCallDadRandomizedText
