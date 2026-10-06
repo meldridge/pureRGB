@@ -102,6 +102,7 @@ PrintFossilsInBag:
 LoadFossilItemAndMonName::
 	ld a, [wFossilMon]
 	ld [wNamedObjectIndex], a
+	callfar RandoRemapNamedWild ; PureRGBnote: ADDED: randomizer mode
 	call GetMonName
 	call CopyToStringBuffer
 	ld a, [wFossilItem]

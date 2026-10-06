@@ -287,14 +287,17 @@ FightingDojoHitmonleePokeBallText:
 	rst _PrintText
 	jr .done
 .GetMon
-	ld a, HITMONLEE
+	; _GivePokemon remaps the gift, so show
+	; the page for what the ball actually holds.
+	ld e, HITMONLEE
+	callfar ApplyRandoSpecies ; PureRGBnote: ADDED: randomizer mode
+	ld a, e
 	call DisplayPokedex
 	ld hl, .Text
 	rst _PrintText
 	call YesNoChoice
 	jr nz, .done
-	ld a, [wCurPartySpecies]
-	ld b, a
+	ld b, HITMONLEE ; GivePokemonCommon maps the original gift exactly once
 	ld c, 30
 	ld a, BALL_DATA_ULTRA << 3
 	call GivePokemonCommon
@@ -313,7 +316,7 @@ FightingDojoHitmonleePokeBallText:
 	rst TextScriptEnd
 
 .Text:
-	text_far_end _FightingDojoHitmonleePokeBallText
+	text_far_end _FightingDojoHitmonleePokeBallText ; PureRGBnote: ADDED: randomizer mode
 
 FightingDojoHitmonchanPokeBallText:
 	text_asm
@@ -323,14 +326,16 @@ FightingDojoHitmonchanPokeBallText:
 	rst _PrintText
 	jr .done
 .GetMon
-	ld a, HITMONCHAN
+	; As above.
+	ld e, HITMONCHAN
+	callfar ApplyRandoSpecies ; PureRGBnote: ADDED: randomizer mode
+	ld a, e
 	call DisplayPokedex
 	ld hl, .Text
 	rst _PrintText
 	call YesNoChoice
 	jr nz, .done
-	ld a, [wCurPartySpecies]
-	ld b, a
+	ld b, HITMONCHAN ; GivePokemonCommon maps the original gift exactly once
 	ld c, 30
 	ld a, BALL_DATA_ULTRA << 3
 	call GivePokemonCommon
@@ -349,7 +354,7 @@ FightingDojoHitmonchanPokeBallText:
 	rst TextScriptEnd
 
 .Text:
-	text_far_end _FightingDojoHitmonchanPokeBallText
+	text_far_end _FightingDojoHitmonchanPokeBallText ; PureRGBnote: ADDED: randomizer mode
 .movement
 	db NPC_MOVEMENT_LEFT
 	db NPC_MOVEMENT_UP

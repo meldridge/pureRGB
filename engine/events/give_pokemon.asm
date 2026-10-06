@@ -11,6 +11,7 @@ _GivePokemon::
 	cp MONS_PER_BOX
 	jr nc, .boxFull
 ; add to box
+	callfar RandoRemapGift ; PureRGBnote: ADDED: randomizer mode
 	xor a
 	ld [wEnemyBattleStatus3], a
 	ld a, [wCurPartySpecies]
@@ -48,6 +49,7 @@ _GivePokemon::
 	and a
 	ret
 .addToParty
+	callfar RandoRemapGift ; PureRGBnote: ADDED: randomizer mode
 	call SetPokedexOwnedFlag
 	call AddPartyMon
 	call .clearAltPaletteData

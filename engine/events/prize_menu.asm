@@ -93,18 +93,23 @@ GetPrizeMenuId:
 	call PlaceString
 	jr .putNoThanksText
 .putMonName
+; wPrize1-3 stay vanilla so the price and
+; level stay attached to the slot; only the displayed name moves with the seed.
 	ld a, [wPrize1]
 	ld [wNamedObjectIndex], a
+	callfar RandoRemapNamedWild ; PureRGBnote: ADDED: randomizer mode
 	call GetMonName
 	hlcoord 2, 4
 	call PlaceString
 	ld a, [wPrize2]
 	ld [wNamedObjectIndex], a
+	callfar RandoRemapNamedWild ; PureRGBnote: ADDED: randomizer mode
 	call GetMonName
 	hlcoord 2, 6
 	call PlaceString
 	ld a, [wPrize3]
 	ld [wNamedObjectIndex], a
+	callfar RandoRemapNamedWild ; PureRGBnote: ADDED: randomizer mode
 	call GetMonName
 	hlcoord 2, 8
 	call PlaceString
@@ -176,7 +181,14 @@ HandlePrizeChoice:
 	call GetItemName
 	jr .givePrize
 .getMonName
+; Name the mon the seed will hand over, then
+; restore the slot's own species for GetPrizeMonLevel below.
+	ld a, [wNamedObjectIndex]
+	push af
+	callfar RandoRemapNamedWild ; PureRGBnote: ADDED: randomizer mode
 	call GetMonName
+	pop af
+	ld [wNamedObjectIndex], a
 .givePrize
 	ld hl, SoYouWantPrizeText
 	rst _PrintText
@@ -268,8 +280,10 @@ OhFineThenText:
 GoodChoiceText::
 	text_far_end _GoodChoice
 
+; Keyed on wPokedexNum rather than the mon in hand: under the randomizer the
+; caller puts the species a prize slot originally held there.
 IsMonAPrizePokemon::
-	ld a, [wCurPartySpecies]
+	ld a, [wPokedexNum]
 	ld hl, PrizeMonLevelDictionary
 	ld de, 2
 	jp IsInArray

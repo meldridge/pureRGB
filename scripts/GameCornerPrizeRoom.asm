@@ -41,11 +41,12 @@ GameCornerPrizeRoomPrizeKingText:
 	call LoadGBPal
 	pop af
 	jr c, .doneNoPress
+	ld a, [wCurPartySpecies]
+	ld [wPokedexNum], a
+	callfar RandoUnmapPokedexNum ; PureRGBnote: ADDED: randomizer mode
 	callfar IsMonAPrizePokemon
 	ld hl, .wrongMon
 	jr nc, .printDone
-	ld a, [wCurPartySpecies]
-	ld [wPokedexNum], a
 	call GetMonName
 	ld a, [wPokedexNum]
 	ld hl, PrizeKingTextOrder
@@ -58,6 +59,8 @@ GameCornerPrizeRoomPrizeKingText:
 	add hl, bc
 	add hl, bc
 	rst _PrintText
+	ld a, [wCurPartySpecies] ; the learnset is unlocked for the
+	ld [wPokedexNum], a      ; mon actually in hand, not for the slot it came from.
 	call IndexToPokedex
 	ld a, [wPokedexNum]
 	ld h, a
