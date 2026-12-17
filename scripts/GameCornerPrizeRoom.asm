@@ -44,7 +44,7 @@ GameCornerPrizeRoomPrizeKingText:
 .checkPrize
 	ld a, [wCurPartySpecies]
 	ld [wPokedexNum], a
-	callfar RandoUnmapPokedexNum ; PureRGBnote: ADDED: randomizer mode
+	callfar RandoUnmapPrizeNum ; PureRGBnote: ADDED: randomizer mode
 	callfar IsMonAPrizePokemon
 	ld hl, .wrongMon
 	jr nc, .printDone

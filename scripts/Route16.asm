@@ -121,9 +121,9 @@ Route16_TextPointers:
 	dba_const Route16MankeyText,                     TEXT_ROUTE16_MANKEY
 	dba_const _Route16CyclingRoadSignText,           TEXT_ROUTE16_CYCLING_ROAD_SIGN
 	dba_const _Route16SignText,                      TEXT_ROUTE16_SIGN
-	dba_const RandoSnorlaxWokeUpText,             TEXT_ROUTE16_SNORLAX_WOKE_UP ; PureRGBnote: ADDED: randomizer mode
-	dba_const RandoSnorlaxCalmedDownText,         TEXT_ROUTE16_SNORLAX_RETURNED_TO_MOUNTAINS ; PureRGBnote: ADDED: randomizer mode
-	dba_const RandoSnorlaxWentBackToSleepText,           TEXT_ROUTE16_SNORLAX_WENT_BACK_TO_SLEEP ; PureRGBnote: ADDED: randomizer mode
+	dba_const _Route12SnorlaxWokeUpText,             TEXT_ROUTE16_SNORLAX_WOKE_UP
+	dba_const _Route12SnorlaxCalmedDownText,         TEXT_ROUTE16_SNORLAX_RETURNED_TO_MOUNTAINS
+	dba_const _SnorlaxWentBackToSleepText,           TEXT_ROUTE16_SNORLAX_WENT_BACK_TO_SLEEP
 
 Route16TrainerHeaders:
 	def_trainers

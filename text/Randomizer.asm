@@ -8,12 +8,15 @@ _RandomizerSeedText::
 	prompt
 
 _RandomizerInfoText::
-	text "If ON, you'll be"
-	line "asked for a seed"
-	cont "when you start a"
-	cont "new game."
+	text "If ON, a new game"
+	line "asks what to mix"
+	cont "up, then for a"
+	cont "seed."
 	para "Leave it blank"
 	line "for a random one."
+	para "SELECT on your"
+	line "name in the menu"
+	cont "shows them again."
 	para "A seed only comes"
 	line "out the same on"
 	cont "this game version."
@@ -45,26 +48,6 @@ _RandoMagikarpOfferText::
 	line "a swell #MON"
 	cont "for just ¥500!"
 	cont "What do you say?"
-	done
-
-_RandoSnorlaxWokeUpText::
-	text "#MON woke up!"
-
-	para "It attacked in a"
-	line "grumpy rage!"
-	done
-
-_RandoSnorlaxCalmedDownText::
-	text "#MON calmed"
-	line "down! With a big"
-	cont "yawn, it returned"
-	cont "to the mountains!"
-	done
-
-_RandoSnorlaxWentBackToSleepText::
-	text "Looking bored,"
-	line "#MON went back"
-	cont "to sleep."
 	done
 
 _RandoHitmonleeOfferText::

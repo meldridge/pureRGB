@@ -483,7 +483,7 @@ def parse_rando_flag_bits():
     """Bit position of each setting within wRandoFlags, from its DEF."""
     text = (ROOT / "constants/ram_constants.asm").read_text()
     return {name: int(bit)
-            for name, bit in re.findall(r"^DEF (RANDO_(?:POKEMON|TRAINERS|STARTERS)) EQU (\d+)$", text, re.M)}
+            for name, bit in re.findall(r"^DEF (RANDO_(?:WILD|STATICS|GIFTS|TRADES|TRAINERS|STARTERS)) EQU (\d+)", text, re.M)}
 
 
 RANDO_FLAG_BITS = parse_rando_flag_bits()
@@ -491,6 +491,11 @@ RANDO_SAVE_FORMAT = int(re.search(r"^DEF RANDO_SAVE_FORMAT EQU (\d+)$",
                                   (ROOT / "constants/ram_constants.asm").read_text(),
                                   re.M).group(1))
 ALL_FLAGS = (1 << len(RANDO_FLAG_BITS)) - 1
+GIFT_BIT = 1 << RANDO_FLAG_BITS["RANDO_GIFTS"]
+# (seeded, flags) for a gift's dialogue: plain game, all off, all but gifts,
+# gifts alone, all on
+GIFT_FLAG_CASES = ((False, ALL_FLAGS), (True, 0), (True, ALL_FLAGS & ~GIFT_BIT),
+                   (True, GIFT_BIT), (True, ALL_FLAGS))
 
 
 def parse_pool():
@@ -802,25 +807,31 @@ def apply_species_test(rom, syms, seed, species_map, trainer_map, pool, check):
 
 
 def unmap_test(rom, syms, seed, species_map, pool, check):
-    """RandoUnmapPokedexNum reads a gift back as the slot it came out of."""
-    template = primed(rom, syms, seed)
-    bank, entry = syms["RandoUnmapPokedexNum"]
+    """The unmaps read a species back as the slot it came out of: a prize for
+    the Prize King, a wild species for the Pokedex AREA search."""
     dex = syms["wPokedexNum"][1]
+    for name, flag in (("RandoUnmapPrizeNum", "RANDO_GIFTS"),
+                       ("RandoUnmapPokedexNum", "RANDO_WILD")):
+        template = primed(rom, syms, seed)
+        category_off = primed(rom, syms, seed, flag)
+        bank, entry = syms[name]
 
-    def call(species, enabled):
-        cpu = Cpu(rom, bank)
-        if enabled:
-            cpu.ram[:] = template.ram
-        cpu.ram[dex] = species
-        cpu.run(entry)
-        return cpu.ram[dex]
+        def call(species, state):
+            cpu = Cpu(rom, bank)
+            if state is not None:
+                cpu.ram[:] = state.ram
+            cpu.ram[dex] = species
+            cpu.run(entry)
+            return cpu.ram[dex]
 
-    check("unmap: inverts the map for every species in the pool",
-          all(call(species_map[s], True) == s for s in pool))
-    check("unmap: identity when randomizer off",
-          all(call(species_map[s], False) == species_map[s] for s in pool[:5]))
-    check("unmap: an index outside the pool stands for itself",
-          call(0xBF, True) == 0xBF)
+        check(f"{name}: inverts the map for every species in the pool",
+              all(call(species_map[s], template) == s for s in pool))
+        check(f"{name}: identity when randomizer off",
+              all(call(species_map[s], None) == species_map[s] for s in pool[:5]))
+        check(f"{name}: identity when its category is off",
+              all(call(species_map[s], category_off) == species_map[s] for s in pool[:5]))
+        check(f"{name}: an index outside the pool stands for itself",
+              call(0xBF, template) == 0xBF)
 
 
 def rand_range_test(rom, syms, check):
@@ -917,15 +928,31 @@ def palette_test(rom, syms, seed, check):
     check("palettes: some map comes out heavily coloured",
           max(bits) >= 12, f"densest map has {max(bits)} of 24")
     check("palettes: the wild gate switches it off",
-          roll(12, "RANDO_POKEMON") == b"\xAB\xCD\xEF",
+          roll(12, "RANDO_WILD") == b"\xAB\xCD\xEF",
           "flags were rerolled with wild randomization off")
 
 
+CATEGORY_FLAGS = {"wild": "RANDO_WILD", "static": "RANDO_STATICS", "gift": "RANDO_GIFTS",
+                  "trade": "RANDO_TRADES", "trainer": "RANDO_TRAINERS",
+                  "starter": "RANDO_STARTERS"}
+
+
 def category_lookup(cpu, syms, category, species):
-    if category == "wild":
+    if category in ("wild", "gift"):
         cpu.e = species
-        cpu.run(syms["ApplyRandoSpecies"][1])
+        cpu.run(syms["ApplyRandoSpecies" if category == "wild" else "ApplyRandoGiftSpecies"][1])
         return cpu.e
+    if category == "static":
+        cpu.ram[syms["wCurOpponent"][1]] = species
+        cpu.run(syms["RandoRemapStaticOpponent"][1])
+        return cpu.ram[syms["wCurOpponent"][1]]
+    if category == "trade":
+        cpu.ram[syms["wInGameTradeGiveMonSpecies"][1]] = species
+        cpu.ram[syms["wInGameTradeReceiveMonSpecies"][1]] = species
+        cpu.run(syms["RandoRemapTrade"][1])
+        give = cpu.ram[syms["wInGameTradeGiveMonSpecies"][1]]
+        assert give == cpu.ram[syms["wInGameTradeReceiveMonSpecies"][1]]
+        return give
     if category == "trainer":
         cpu.ram[syms["wCurOpponent"][1]] = 0
         cpu.ram[syms["wCurPartySpecies"][1]] = species
@@ -937,50 +964,40 @@ def category_lookup(cpu, syms, category, species):
 
 
 def all_off_test(rom, syms, seed, pool, index_of, check):
-    """All three categories disabled must retain vanilla species."""
+    """Every category disabled must retain vanilla species."""
     cpu = primed(rom, syms, seed, tuple(RANDO_FLAG_BITS))
-    for category in ("wild", "trainer", "starter"):
+    for category in CATEGORY_FLAGS:
         sample = [index_of["CHARMANDER"]] if category == "starter" else pool[:4] + pool[-4:]
         check(f"all off: {category} unchanged",
               all(category_lookup(cpu, syms, category, species) == species for species in sample))
 
 
 def gate_test(rom, syms, seed, species_map, trainer_map, pool, index_of, check):
-    """Disabling a category must leave the other two enabled."""
+    """Disabling a category must leave every other one enabled."""
     cpus = {flag: primed(rom, syms, seed, flag) for flag in (None, *RANDO_FLAG_BITS)}
-    def wild(species, flag=None):
-        return category_lookup(cpus[flag], syms, "wild", species)
-    def trainer(species, flag=None):
-        return category_lookup(cpus[flag], syms, "trainer", species)
-    def starter(species, flag=None):
-        return category_lookup(cpus[flag], syms, "starter", species)
-
     sample = pool[:4] + pool[-4:]
     starter1 = index_of["CHARMANDER"]  # STARTER1 is the constant for it
 
-    check("gate: wild off leaves the species alone",
-          all(wild(s, "RANDO_POKEMON") == s for s in sample))
-    check("gate: wild on still maps",
-          all(wild(s) == species_map[s] for s in sample))
-    check("gate: trainers off leaves opposing teams alone",
-          all(trainer(s, "RANDO_TRAINERS") == s for s in sample))
-    check("gate: trainers on still maps",
-          all(trainer(s) == trainer_map[s] for s in sample))
-    check("gate: starters off gives back the vanilla starter",
-          starter(starter1, "RANDO_STARTERS") == starter1)
-    check("gate: starters on still substitutes",
-          starter(starter1) != starter1)
+    def mapped(category, off):
+        cpu = cpus[off]
+        if category == "starter":
+            return category_lookup(cpu, syms, category, starter1) != starter1
+        table = trainer_map if category == "trainer" else species_map
+        return all(category_lookup(cpu, syms, category, s) == table[s] for s in sample)
 
-    # the bits must be independent, or one row on the options page silently
-    # switches off another category
-    check("gate: the wild flag does not reach opposing teams",
-          all(trainer(s, "RANDO_POKEMON") == trainer_map[s] for s in sample))
-    check("gate: the trainer flag does not reach the wild table",
-          all(wild(s, "RANDO_TRAINERS") == species_map[s] for s in sample))
-    check("gate: the starter flag reaches neither table",
-          all(wild(s, "RANDO_STARTERS") == species_map[s] for s in sample)
-          and all(trainer(s, "RANDO_STARTERS") == trainer_map[s]
-                  for s in sample))
+    def unchanged(category, off):
+        cpu = cpus[off]
+        species = [starter1] if category == "starter" else sample
+        return all(category_lookup(cpu, syms, category, s) == s for s in species)
+
+    for category, flag in CATEGORY_FLAGS.items():
+        check(f"gate: {category} on maps", mapped(category, None))
+        check(f"gate: {category} off leaves the species alone", unchanged(category, flag))
+        # the bits must be independent, or one row of the settings screen
+        # silently switches off another category
+        others = [c for c in CATEGORY_FLAGS if c != category]
+        check(f"gate: {category} off reaches no other category",
+              all(mapped(c, flag) for c in others))
 
 
 def parse_starter_sets():
@@ -1345,8 +1362,8 @@ def prize_king_test(rom, syms, check):
     for prize in prizes:
         original = ids[prize.upper()]
         mapped = template.ram[table + pool.index(original)]
-        for seed, flags in ((False, 7), (True, 0), (True, 6), (True, 1), (True, 7)):
-            randomized = seed and flags & 1
+        for seed, flags in GIFT_FLAG_CASES:
+            randomized = seed and flags & GIFT_BIT
             actual = mapped if randomized else original
             cpu = Cpu(rom, 1)
             cpu.ram[:] = template.ram
@@ -1380,12 +1397,11 @@ def prize_king_test(rom, syms, check):
 
 def presentation_test(rom, syms, check):
     """Execute every text selector with vanilla, disabled, and enabled states."""
-    wrappers = ("MagikarpOffer", "SnorlaxWokeUp", "SnorlaxCalmedDown",
-                "SnorlaxWentBackToSleep", "HitmonleeOffer", "HitmonchanOffer",
+    wrappers = ("MagikarpOffer", "HitmonleeOffer", "HitmonchanOffer",
                 "LaprasDescription", "LaprasAlready", "OmanytePaper", "KabutoPaper")
     for suffix in wrappers:
         name = f"Rando{suffix}Text"
-        for seed, flags in ((False, 7), (True, 0), (True, 6), (True, 1), (True, 7)):
+        for seed, flags in GIFT_FLAG_CASES:
             bank, entry = syms[name]
             cpu = Cpu(rom, bank)
             if seed:
@@ -1399,7 +1415,7 @@ def presentation_test(rom, syms, check):
                 cpu.step()
             else:
                 raise AssertionError(f"{name} did not select a text")
-            selected = "randomized" if seed and flags & 1 else "original"
+            selected = "randomized" if seed and flags & GIFT_BIT else "original"
             check(f"text: {suffix}, seed={seed}, flags={flags} uses {selected}",
                   cpu.get_hl() == syms[f"{name}.{selected}"][1])
 
@@ -1407,12 +1423,12 @@ def presentation_test(rom, syms, check):
 def settings_runtime_test(rom, syms, check):
     cpu = Cpu(rom, syms["RandoSettingArrowCoord"][0])
     tilemap = syms["wTileMap"][1]
-    for mask in range(8):
-        for row in range(3):
+    for mask in (0, ALL_FLAGS, 0b010101, 0b101010, 0b000111, 0b111000):
+        for row in range(len(RANDO_FLAG_BITS)):
             cpu.d, cpu.e = mask, row
             cpu.run(syms["RandoSettingArrowCoord"][1])
             column = 11 if mask & (1 << row) else 15
-            check(f"settings: flags {mask:03b}, row {row} arrow matches positive bit",
+            check(f"settings: flags {mask:06b}, row {row} arrow matches positive bit",
                   cpu.get_hl() == tilemap + (3 + row * 2) * 20 + column)
     cpu.bank = syms["DisplayNamingScreenWrap.checkSeedLength"][0]
     cpu.ram[syms["wNamingScreenNameLength"][1]] = 8
@@ -1423,11 +1439,50 @@ def settings_runtime_test(rom, syms, check):
     check("seed UI: ninth character is rejected", cpu.ram[buf + 8] == 0x50)
 
 
-def settings_screen_test(check):
+def settings_input_test(rom, syms, check):
+    """Drive the settings screen with key presses and read what it chose."""
+    A, B, START, RIGHT, LEFT, DOWN = 0x01, 0x02, 0x08, 0x10, 0x20, 0x80
+    bit = {name: 1 << b for name, b in RANDO_FLAG_BITS.items()}
+    frame = {syms["_DelayFrame"][1], syms["DelayFrame"][1]}
+    joypad = syms["JoypadLowSensitivity"][1]
+    joy5 = syms["hJoy5"][1]
+
+    def choose(keys):
+        cpu = Cpu(rom, syms["RandoSettingsMenu"][0])
+        keys = list(keys)
+        cpu.pc = syms["RandoSettingsMenu"][1]
+        cpu.push(0xF000)
+        for _ in range(500_000):
+            if cpu.pc == 0xF000:
+                return cpu.ram[syms["wRandoFlags"][1]]
+            if cpu.pc in frame:
+                cpu.pc = cpu.pop()
+            elif cpu.pc == joypad:
+                cpu.ram[joy5] = keys.pop(0) if keys else 0
+                cpu.pc = cpu.pop()
+            else:
+                cpu.step()
+        raise AssertionError(f"settings screen did not return for {keys}")
+
+    check("settings input: START takes every category", choose([START]) == ALL_FLAGS)
+    check("settings input: B backs out to an ordinary game", choose([RIGHT, B]) == 0)
+    check("settings input: RIGHT on the first row turns WILD off",
+          choose([RIGHT, START]) == ALL_FLAGS & ~bit["RANDO_WILD"])
+    check("settings input: a lower row turns TRAINERS off",
+          choose([DOWN] * 4 + [LEFT, START]) == ALL_FLAGS & ~bit["RANDO_TRAINERS"])
+    check("settings input: toggling twice turns a row back on",
+          choose([DOWN, RIGHT, LEFT, START]) == ALL_FLAGS)
+    check("settings input: A on START confirms, and the cursor stops there",
+          choose([DOWN] * 8 + [A]) == ALL_FLAGS)
+    check("settings input: A on a category row does nothing",
+          choose([A, START]) == ALL_FLAGS)
+
+
+def settings_screen_test(rom, syms, check):
     """The settings screen's cursors must line up with its own labels.
 
     The screen draws ON and OFF from a text block and places arrows using
-    a coordinate table. Text is placed at
+    a coordinate table, read here from the ROM. Text is placed at
     hlcoord 1, 1, so a character at string index i sits at screen x = 1 + i, and
     the cursor goes one column to its left -- at x = i. <NEXT> moves two rows,
     not one, so line n of the block lands at y = 1 + 2n.
@@ -1445,13 +1500,21 @@ def settings_screen_test(check):
     rows = [(i, t) for i, t in enumerate(lines)
             if toggle(t, "ON") is not None and toggle(t, "OFF") is not None]
 
-    cursors = [(int(x), int(y)) for x, y in
-               re.findall(r"dwcoord (\d+), (\d+)",
-                          re.search(r"RandoSettingCursors:\n(.*?)(?:\n\n|\Z)", src, re.S).group(1))]
-    confirm = re.search(r"DEF RANDO_CONFIRM_ARROW_Y EQU (\d+)", src)
-    m = re.search(r"DEF RANDO_NUM_SETTINGS EQU (\d+)",
-                  (ROOT / "constants/ram_constants.asm").read_text())
-    n = int(m.group(1)) if m else -1
+    n = len(RANDO_FLAG_BITS)
+    tilemap = syms["wTileMap"][1]
+    table = rom_offset(syms, "RandoSettingCursors")
+    words = [int.from_bytes(rom[table + 2 * i:table + 2 * i + 2], "little") - tilemap
+             for i in range(2 * n)]
+    cursors = [(w % 20, w // 20) for w in words]
+
+    # where the drawing code puts the confirm arrow
+    cpu = Cpu(rom, syms["RandoDrawArrows"][0])
+    cpu.ram[syms["wCurrentMenuItem"][1]] = n
+    cpu.d = 0
+    cpu.run(syms["RandoDrawArrows"][1])
+    screen = cpu.ram[tilemap:tilemap + 360]
+    filled = [i for i in range(360) if screen[i] == 0xED]  # ▶
+    confirm_y = filled[0] // 20 if len(filled) == 1 and filled[0] % 20 == 1 else None
 
     check("settings screen: a row of text per setting",
           len(rows) == n, f"{len(rows)} rows of text, RANDO_NUM_SETTINGS is {n}")
@@ -1473,9 +1536,8 @@ def settings_screen_test(check):
 
     start_line = next(i for i, t in enumerate(lines) if t.strip() == "START")
     check("settings screen: the confirm arrow is on the START row",
-          confirm and int(confirm.group(1)) == 1 + 2 * start_line,
-          f"arrow y is {confirm.group(1) if confirm else None}, "
-          f"START is at y {1 + 2 * start_line}")
+          confirm_y == 1 + 2 * start_line,
+          f"arrow y is {confirm_y}, START is at y {1 + 2 * start_line}")
 
 
 def player_starter_test(rom, syms, consts, check):
@@ -1672,7 +1734,8 @@ def main():
     player_starter_test(rom, syms, load_constants(sym_path), check)
 
     print("\nsettings screen wiring")
-    settings_screen_test(check)
+    settings_screen_test(rom, syms, check)
+    settings_input_test(rom, syms, check)
     options_page5_test(check)
     settings_runtime_test(rom, syms, check)
     species_hooks_test(rom, syms, check)

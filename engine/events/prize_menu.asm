@@ -97,19 +97,19 @@ GetPrizeMenuId:
 ; level stay attached to the slot; only the displayed name moves with the seed.
 	ld a, [wPrize1]
 	ld [wNamedObjectIndex], a
-	callfar RandoRemapNamedWild ; PureRGBnote: ADDED: randomizer mode
+	callfar RandoRemapNamedGift ; PureRGBnote: ADDED: randomizer mode
 	call GetMonName
 	hlcoord 2, 4
 	call PlaceString
 	ld a, [wPrize2]
 	ld [wNamedObjectIndex], a
-	callfar RandoRemapNamedWild ; PureRGBnote: ADDED: randomizer mode
+	callfar RandoRemapNamedGift ; PureRGBnote: ADDED: randomizer mode
 	call GetMonName
 	hlcoord 2, 6
 	call PlaceString
 	ld a, [wPrize3]
 	ld [wNamedObjectIndex], a
-	callfar RandoRemapNamedWild ; PureRGBnote: ADDED: randomizer mode
+	callfar RandoRemapNamedGift ; PureRGBnote: ADDED: randomizer mode
 	call GetMonName
 	hlcoord 2, 8
 	call PlaceString
@@ -185,7 +185,7 @@ HandlePrizeChoice:
 ; restore the slot's own species for GetPrizeMonLevel below.
 	ld a, [wNamedObjectIndex]
 	push af
-	callfar RandoRemapNamedWild ; PureRGBnote: ADDED: randomizer mode
+	callfar RandoRemapNamedGift ; PureRGBnote: ADDED: randomizer mode
 	call GetMonName
 	pop af
 	ld [wNamedObjectIndex], a

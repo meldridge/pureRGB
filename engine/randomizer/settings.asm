@@ -160,16 +160,13 @@ InventSeedText:
 	ld [hl], '@'
 	ret
 
-; Choose the categories for this save.
-DEF RANDO_CONFIRM_ROW EQU RANDO_NUM_SETTINGS
-DEF RANDO_CONFIRM_ARROW_Y EQU 9
-
+; Choose the categories for this save. B backs out to an ordinary game.
 RandoSettingsMenu:
 	ld a, 1
 	ldh [hAutoBGTransferEnabled], a
 	xor a
 	ld [wCurrentMenuItem], a
-	ld d, (1 << RANDO_NUM_SETTINGS) - 1 ; every category on
+	ld d, RANDO_KNOWN_FLAGS ; every category on
 	push de
 	call RandoDrawSettings ; the parts that never change, drawn the once
 	pop de
@@ -189,6 +186,8 @@ RandoSettingsMenu:
 
 	bit B_PAD_START, b
 	jr nz, .accept ; start takes the settings from wherever the cursor is
+	bit B_PAD_B, b
+	jr nz, .cancel
 	bit B_PAD_UP, b
 	jr nz, .up
 	bit B_PAD_DOWN, b
@@ -207,6 +206,10 @@ RandoSettingsMenu:
 	jr z, .waitInput
 .accept
 	ld a, d
+	ld [wRandoFlags], a
+	ret
+.cancel
+	xor a
 	ld [wRandoFlags], a
 	ret
 .up
@@ -244,7 +247,7 @@ RandoToggleSetting:
 RandoDrawSettings:
 	call ClearScreen
 	hlcoord 0, 0
-	lb bc, 11, 18
+	lb bc, RANDO_CONFIRM_ARROW_Y + 1, 18
 	call TextBoxBorder
 	hlcoord 1, 1
 	ld de, RandoSettingsText
@@ -314,19 +317,22 @@ RandoSettingSlot:
 	ld l, a
 	ret
 
-; On and off cursor positions for each category row, in pairs.
+; On and off cursor positions for each category row, in pairs, in bit order.
 RandoSettingCursors:
-	dwcoord 11, 3
-	dwcoord 15, 3
-	dwcoord 11, 5
-	dwcoord 15, 5
-	dwcoord 11, 7
-	dwcoord 15, 7
+FOR n, RANDO_NUM_SETTINGS
+	dwcoord 11, 3 + 2 * n
+	dwcoord 15, 3 + 2 * n
+ENDR
 
-; next moves two rows: settings at 3, 5, 7 and confirmation at 9.
+; next moves two rows: settings from row 3, in bit order, then confirmation.
 RandoSettingsText:
 	db   "  RANDOMIZER"
-	next " POKEMON   ON  OFF"
+	next " WILD      ON  OFF"
+	next " STATIC    ON  OFF"
+	next " GIFTS     ON  OFF"
+	next " TRADES    ON  OFF"
 	next " TRAINERS  ON  OFF"
 	next " STARTERS  ON  OFF"
 	next " START@"
+ASSERT RANDO_WILD == 0 && RANDO_STATICS == 1 && RANDO_GIFTS == 2 \
+	&& RANDO_TRADES == 3 && RANDO_TRAINERS == 4 && RANDO_STARTERS == 5

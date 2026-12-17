@@ -11,27 +11,55 @@ RandoEnabled::
 	and a
 	ret
 
-; e = species in, e = species out.
-; Left alone if the randomizer is off, or if the species is NO_MON or an index
-; outside the pool.
+; e = species in, e = species out, for a wild encounter.
+; Left alone if the randomizer or the category is off, or if the species is
+; NO_MON or an index outside the pool.
 ApplyRandoSpecies::
+	ld a, 1 << RANDO_WILD
+	jr ApplyRandoCategory
+
+; As above, for a gift whose species a script shows before handing it over.
+ApplyRandoGiftSpecies::
+	ld a, 1 << RANDO_GIFTS
+	; fall through
+
+; a = the category's flag mask.
+ApplyRandoCategory:
 	push hl
 	push bc
+	push af
 	call RandoSramOn
 	call RandoEnabled
+	pop bc ; b = the mask
 	jr z, .sramOff
-	call RandoMapSpecies
+	ld a, b
+	call RandoMapCategory
 .sramOff
 	call RandoSramOff
 	pop bc
 	pop hl
 	ret
 
-; e = species in, e = species out.
-; Assumes sram is enabled and the randomizer is already known to be on.
+; e = species in, e = species out, through the wild table for each category
+; whose species it decides. Assumes sram is enabled and the randomizer is
+; already known to be on.
 RandoMapSpecies:
-	ld a, [wRandoFlags]
-	bit RANDO_POKEMON, a
+	ld a, 1 << RANDO_WILD
+	jr RandoMapCategory
+RandoMapGiftSpecies:
+	ld a, 1 << RANDO_GIFTS
+	jr RandoMapCategory
+RandoMapStaticSpecies:
+	ld a, 1 << RANDO_STATICS
+	jr RandoMapCategory
+RandoMapTradeSpecies:
+	ld a, 1 << RANDO_TRADES
+	; fall through
+
+; a = the category's flag mask.
+RandoMapCategory:
+	ld hl, wRandoFlags
+	and [hl]
 	ret z ; category switched off for this game, so the species stands
 	ld bc, sRandoShuffle
 	jr RandoMapThrough
@@ -68,13 +96,13 @@ RandoMapThrough:
 	ld e, [hl]
 	ret
 
-; e = species in, e = the species whose slot it was put in.
-; The inverse of RandoMapSpecies, found by scanning: the map is a permutation of
-; the pool, so a pool member appears as a replacement exactly once.
-; Assumes sram is enabled and the randomizer is already known to be on.
+; e = species in, e = the species whose slot it was put in, a = the category's
+; flag mask. The inverse of RandoMapCategory, found by scanning: the map is a
+; permutation of the pool, so a pool member appears as a replacement exactly
+; once. Assumes sram is enabled and the randomizer is already known to be on.
 RandoUnmapSpecies:
-	ld a, [wRandoFlags]
-	bit RANDO_POKEMON, a
+	ld hl, wRandoFlags
+	and [hl]
 	ret z ; nothing was mapped, so nothing to undo
 	push bc
 	push de
@@ -120,21 +148,50 @@ RandoCopySeedText::
 	pop hl
 	ret
 
-; SELECT on the start menu player row shows the seed in a text box.
+; SELECT on the start menu player row shows the settings screen as it was filled
+; in, with the seed in place of START: everything needed to play it again.
 RandoShowSeed::
-	call RandoCopySeedText ; also leaves the seed in wStringBuffer for the text
+	call RandoCopySeedText
 	ld a, e
 	and a
 	ret z
 	call SaveScreenTilesToBuffer2
-	ld hl, .seedText
-	rst _PrintText
+	call GBPalWhiteOut
+	ldh a, [hTileAnimations]
+	push af
+	xor a
+	ldh [hTileAnimations], a
+	ld a, [wCurrentMenuItem]
+	push af
+	call RandoDrawSettings
+	call UpdateSprites ; with the menu up, this hides them
+	ld a, RANDO_CONFIRM_ROW
+	ld [wCurrentMenuItem], a
+	ld a, [wRandoFlags]
+	ld d, a
+	call RandoDrawArrows
+	hlcoord 1, RANDO_CONFIRM_ARROW_Y
+	ld de, .seedLabel
+	call PlaceString
+	hlcoord 7, RANDO_CONFIRM_ARROW_Y
+	ld de, wStringBuffer
+	call PlaceString
+	ld d, SET_PAL_GENERIC
+	call RunPaletteCommand
+	call GBPalNormal
+	call WaitForTextScrollButtonPress
+	call GBPalWhiteOut
 	call LoadScreenTilesFromBuffer2
-	jp UpdateSprites
+	call RunDefaultPaletteCommand
+	call ReloadMapData
+	pop af
+	ld [wCurrentMenuItem], a
+	pop af
+	ldh [hTileAnimations], a
+	ret
 
-.seedText
-	text_far _RandomizerSeedText
-	text_end
+.seedLabel
+	db " SEED@"
 
 ; e = nonzero if the starters were shuffled in this game. Oak's line names a
 ; species and its type, which only stops being true once they move.
@@ -273,15 +330,14 @@ RandoRemapStaticOpponent::
 	jr z, .done
 	ld a, [wCurOpponent]
 	ld e, a
-	call RandoMapSpecies
+	call RandoMapStaticSpecies
 	ld a, e
 	ld [wCurOpponent], a
 	ld [wEnemyMonOrTrainerClass], a
 .done
 	jp RandoSramOff
 
-; Remaps wCurPartySpecies for a gift. Anything handed over goes through the wild
-; table, so a gift is something you could have caught.
+; Remaps wCurPartySpecies for a gift.
 ; The Game Corner reads its prize level by species before getting here, so the
 ; level stays the one the slot is meant to hand out.
 RandoRemapGift::
@@ -290,26 +346,25 @@ RandoRemapGift::
 	jr z, .done
 	ld a, [wCurPartySpecies]
 	ld e, a
-	call RandoMapSpecies
+	call RandoMapGiftSpecies
 	ld a, e
 	ld [wCurPartySpecies], a
 .done
 	jp RandoSramOff
 
-; Remaps both halves of an in-game trade. What you must hand over moves with the
-; wild table too, so it stays something this seed lets you catch.
+; Remaps both halves of an in-game trade.
 RandoRemapTrade::
 	call RandoSramOn
 	call RandoEnabled
 	jr z, .done
 	ld a, [wInGameTradeGiveMonSpecies]
 	ld e, a
-	call RandoMapSpecies
+	call RandoMapTradeSpecies
 	ld a, e
 	ld [wInGameTradeGiveMonSpecies], a
 	ld a, [wInGameTradeReceiveMonSpecies]
 	ld e, a
-	call RandoMapSpecies
+	call RandoMapTradeSpecies
 	ld a, e
 	ld [wInGameTradeReceiveMonSpecies], a
 .done
@@ -327,16 +382,16 @@ RandoRemapNamedObject::
 .done
 	jp RandoSramOff
 
-; As above, but through the wild table, for a name shown for something the player
-; is about to be given. The Game Corner draws its prize list straight from ROM,
+; As above, but as a gift, for a name shown for something the player is about to
+; be given. The Game Corner draws its prize list straight from ROM,
 ; so without this the menu advertises a mon the seed will not hand over.
-RandoRemapNamedWild::
+RandoRemapNamedGift::
 	call RandoSramOn
 	call RandoEnabled
 	jr z, .done
 	ld a, [wNamedObjectIndex]
 	ld e, a
-	call RandoMapSpecies
+	call RandoMapGiftSpecies
 	ld a, e
 	ld [wNamedObjectIndex], a
 .done
@@ -345,12 +400,26 @@ RandoRemapNamedWild::
 ; Reads wPokedexNum as a species the seed handed over and turns it back into the
 ; one it stands in for. The Prize King knows his prizes by species, so a mon
 ; bought at the counter has to be recognised as the slot it came out of.
+RandoUnmapPrizeNum::
+	ld a, 1 << RANDO_GIFTS
+	jr RandoUnmapPokedexCategory
+
+; As above for wild encounters, for the Pokedex AREA screen, which searches the
+; rom's tables for the species this one was put in place of.
 RandoUnmapPokedexNum::
+	ld a, 1 << RANDO_WILD
+	; fall through
+
+; a = the category's flag mask.
+RandoUnmapPokedexCategory:
+	push af
 	call RandoSramOn
 	call RandoEnabled
+	pop bc ; b = the mask
 	jr z, .done
 	ld a, [wPokedexNum]
 	ld e, a
+	ld a, b
 	call RandoUnmapSpecies
 	ld a, e
 	ld [wPokedexNum], a
@@ -427,7 +496,7 @@ RandoRollWildPalettes::
 	call RandoEnabled
 	jr z, .done
 	ld a, [wRandoFlags]
-	bit RANDO_POKEMON, a
+	bit RANDO_WILD, a
 	jr z, .done
 	call RandoFoldSeed
 	ld hl, sRandoRngState
@@ -590,21 +659,21 @@ RandoCopyBytes:
 	jr nz, RandoCopyBytes
 	ret
 
-; PureRGBnote: ADDED: randomizer mode. Keep original dialogue unless the
-; POKEMON category is enabled. Both text pointers must belong to the same bank.
-; hl = original text, de = randomizer text; returns hl = selected text.
-RandoSelectPokemonText::
+; PureRGBnote: ADDED: randomizer mode. Keep the original line, which names the
+; gift, unless gifts are randomized. Both text pointers must belong to the same
+; bank. hl = original text, de = randomizer text; returns hl = selected text.
+RandoSelectGiftText::
 	call RandoEnabled
 	ret z
 	ld a, [wRandoFlags]
-	bit RANDO_POKEMON, a
+	bit RANDO_GIFTS, a
 	ret z
 	ld h, d
 	ld l, e
 	ret
 
-RandoPrintPokemonText:
-	call RandoSelectPokemonText
+RandoPrintGiftText:
+	call RandoSelectGiftText
 	jp PrintText
 
 ; PureRGBnote: ADDED: randomizer mode.
@@ -615,7 +684,7 @@ RandoSelectPrizeKingText::
 	ld h, d
 	ld l, e
 	ld de, RandoPrizeKingGenericText
-	call RandoSelectPokemonText
+	call RandoSelectGiftText
 	ld a, [wCurPartySpecies]
 	ld [wNamedObjectIndex], a
 	jp GetMonName ; preserves the selected text pointer in hl
@@ -624,51 +693,18 @@ RandoMagikarpOfferText::
 	text_asm
 	ld hl, .original
 	ld de, .randomized
-	call RandoPrintPokemonText
+	call RandoPrintGiftText
 	rst TextScriptEnd
 .original
 	text_far_end _MtMoonPokecenterMagikarpSalesmanIGotADealText
 .randomized
 	text_far_end _RandoMagikarpOfferText
 
-RandoSnorlaxWokeUpText::
-	text_asm
-	ld hl, .original
-	ld de, .randomized
-	call RandoPrintPokemonText
-	rst TextScriptEnd
-.original
-	text_far_end _Route12SnorlaxWokeUpText
-.randomized
-	text_far_end _RandoSnorlaxWokeUpText
-
-RandoSnorlaxCalmedDownText::
-	text_asm
-	ld hl, .original
-	ld de, .randomized
-	call RandoPrintPokemonText
-	rst TextScriptEnd
-.original
-	text_far_end _Route12SnorlaxCalmedDownText
-.randomized
-	text_far_end _RandoSnorlaxCalmedDownText
-
-RandoSnorlaxWentBackToSleepText::
-	text_asm
-	ld hl, .original
-	ld de, .randomized
-	call RandoPrintPokemonText
-	rst TextScriptEnd
-.original
-	text_far_end _SnorlaxWentBackToSleepText
-.randomized
-	text_far_end _RandoSnorlaxWentBackToSleepText
-
 RandoHitmonleeOfferText::
 	text_asm
 	ld hl, .original
 	ld de, .randomized
-	call RandoPrintPokemonText
+	call RandoPrintGiftText
 	rst TextScriptEnd
 .original
 	text_far_end _FightingDojoHitmonleePokeBallText
@@ -679,7 +715,7 @@ RandoHitmonchanOfferText::
 	text_asm
 	ld hl, .original
 	ld de, .randomized
-	call RandoPrintPokemonText
+	call RandoPrintGiftText
 	rst TextScriptEnd
 .original
 	text_far_end _FightingDojoHitmonchanPokeBallText
@@ -690,7 +726,7 @@ RandoLaprasDescriptionText::
 	text_asm
 	ld hl, .original
 	ld de, .randomized
-	call RandoPrintPokemonText
+	call RandoPrintGiftText
 	rst TextScriptEnd
 .original
 	text_far_end _SilphCo7FSilphWorkerM1LaprasDescriptionText
@@ -701,7 +737,7 @@ RandoLaprasAlreadyText::
 	text_asm
 	ld hl, .original
 	ld de, .randomized
-	call RandoPrintPokemonText
+	call RandoPrintGiftText
 	rst TextScriptEnd
 .original
 	text_far_end _LaprasGuySilphCoAlreadyText
@@ -712,7 +748,7 @@ RandoOmanytePaperText::
 	text_asm
 	ld hl, .original
 	ld de, .randomized
-	call RandoPrintPokemonText
+	call RandoPrintGiftText
 	rst TextScriptEnd
 .original
 	text_far_end _FossilGuysPaperTextOmanyte
@@ -723,7 +759,7 @@ RandoKabutoPaperText::
 	text_asm
 	ld hl, .original
 	ld de, .randomized
-	call RandoPrintPokemonText
+	call RandoPrintGiftText
 	rst TextScriptEnd
 .original
 	text_far_end _FossilGuysPaperTextKabuto

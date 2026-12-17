@@ -290,7 +290,7 @@ FightingDojoHitmonleePokeBallText:
 	; _GivePokemon remaps the gift, so show
 	; the page for what the ball actually holds.
 	ld e, HITMONLEE
-	callfar ApplyRandoSpecies ; PureRGBnote: ADDED: randomizer mode
+	callfar ApplyRandoGiftSpecies ; PureRGBnote: ADDED: randomizer mode
 	ld a, e
 	call DisplayPokedex
 	ld hl, .Text
@@ -328,7 +328,7 @@ FightingDojoHitmonchanPokeBallText:
 .GetMon
 	; As above.
 	ld e, HITMONCHAN
-	callfar ApplyRandoSpecies ; PureRGBnote: ADDED: randomizer mode
+	callfar ApplyRandoGiftSpecies ; PureRGBnote: ADDED: randomizer mode
 	ld a, e
 	call DisplayPokedex
 	ld hl, .Text
