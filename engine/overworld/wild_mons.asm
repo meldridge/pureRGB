@@ -6,6 +6,7 @@ LoadWildData::
 LoadArbitraryWildData::
 	ld a, d
 LoadWildDataCommon::
+	push af ; PureRGBnote: ADDED: randomizer mode, the map these tables belong to
 	ld hl, WildDataPointers
 	; get wild data for current map
 	ld c, a
@@ -35,6 +36,8 @@ LoadWildDataCommon::
 	ld bc, WILDDATA_LENGTH - 1
 	rst _CopyData
 .done
+	pop af
+	ld e, a
 	callfar RandoRemapWildData ; PureRGBnote: ADDED: randomizer mode
 	ret
 
@@ -49,18 +52,6 @@ FindGrassCaveLocations:
 ; input b = grass or water (0 = grass, 1 = water)
 ; now it will only find either grass or water locations into wBuffer, not both.
 FindWildLocationsOfMon:
-; The tables searched below are the rom's,
-; so look for the species this seed replaced rather than the one on the page.
-	ld a, [wPokedexNum]
-	push af
-	push bc
-	callfar RandoUnmapPokedexNum ; PureRGBnote: ADDED: randomizer mode
-	pop bc
-	call .search
-	pop af
-	ld [wPokedexNum], a
-	ret
-.search
 	ld hl, WildDataPointers
 	ld de, wBuffer
 	ld c, 0
@@ -69,6 +60,9 @@ FindWildLocationsOfMon:
 	ld a, [hld]
 	inc a
 	jr z, .done ; if at list terminator of jump table, end search
+	ld a, c
+	cp BILLS_GARDEN ; PureRGBnote: ADDED: its pond is checked on its own below
+	jr z, .nextMap
 	push hl ; push list of maps
 	ld a, [hli]
 	ld h, [hl]
@@ -98,13 +92,44 @@ FindWildLocationsOfMon:
 	call nz, CheckMapForMon ; water
 .doneCheck
 	pop hl ; get back list of maps
+.nextMap
 	inc hl
 	inc hl ; go to the next one
 	inc c
 	jr .loop
 .done
+	ld a, b
+	and a
+	jr z, .terminate
+	call BillsGardenPondHasMon
+	jr nc, .terminate
+	ld a, BILLS_GARDEN
+	ld [de], a
+	inc de
+.terminate
 	ld a, $ff ; list terminator
 	ld [de], a
+	ret
+
+; PureRGBnote: ADDED: carry if Bill's Garden pond shows for the species in
+; wPokedexNum. The pond is never shuffled, so in a randomizer game the species
+; there is still the actual Pikachu, and it only appears once you are Champion.
+; Clobbers bc.
+BillsGardenPondHasMon:
+	CheckEvent EVENT_BECAME_CHAMP
+	jr z, .no
+	push de
+	ld a, [wPokedexNum]
+	ld e, a
+	callfar ApplyRandoSpecies ; the species on the page, which the pond holds
+	ld a, e
+	pop de
+	cp PIKACHU
+	jr nz, .no
+	scf
+	ret
+.no
+	and a
 	ret
 
 CheckMapForMon:
@@ -138,7 +163,10 @@ CheckHasGrassCaveWater:
 	inc hl
 	ld a, [hld]
 	inc a
-	ret z ; if a = 0 then we reached the end of the list of maps
+	jr z, .pond ; if a = 0 then we reached the end of the list of maps
+	ld a, c
+	cp BILLS_GARDEN ; PureRGBnote: ADDED: its pond is checked on its own
+	jr z, .nextMap
 	push hl
 	ld a, [hli]
 	ld h, [hl]
@@ -168,18 +196,23 @@ CheckHasGrassCaveWater:
 	and %110000
 	cp %110000
 	ret z ; if we marked both flags we can exit this subroutine early
+.nextMap
 	inc hl
 	inc hl
 	inc c
 	jr .loop
-.setGrass
-	ld a, [wTownMapAreaTypeFlags]
-	set BIT_HAS_GRASS_CAVE_LOCATIONS, a
-	ld [wTownMapAreaTypeFlags], a
-	ret
+.pond
+	call BillsGardenPondHasMon
+	ret nc
+	; fall through
 .setWater
 	ld a, [wTownMapAreaTypeFlags]
 	set BIT_HAS_WATER_LOCATIONS, a
+	ld [wTownMapAreaTypeFlags], a
+	ret
+.setGrass
+	ld a, [wTownMapAreaTypeFlags]
+	set BIT_HAS_GRASS_CAVE_LOCATIONS, a
 	ld [wTownMapAreaTypeFlags], a
 	ret
 

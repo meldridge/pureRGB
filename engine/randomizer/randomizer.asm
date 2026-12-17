@@ -264,6 +264,22 @@ RandoEvolutionOf:
 	pop hl
 	ret
 
+; Remaps a Pokemon placed on a map as an object, once InitBattleEnemyParameters
+; has made it the opponent. Script battles that name a species never come here,
+; so story battles keep theirs. Legendaries are outside the pool and stand.
+RandoRemapStaticOpponent::
+	call RandoSramOn
+	call RandoEnabled
+	jr z, .done
+	ld a, [wCurOpponent]
+	ld e, a
+	call RandoMapSpecies
+	ld a, e
+	ld [wCurOpponent], a
+	ld [wEnemyMonOrTrainerClass], a
+.done
+	jp RandoSramOff
+
 ; Remaps wCurPartySpecies for a gift. Anything handed over goes through the wild
 ; table, so a gift is something you could have caught.
 ; The Game Corner reads its prize level by species before getting here, so the
@@ -341,6 +357,16 @@ RandoUnmapPokedexNum::
 .done
 	jp RandoSramOff
 
+; The reverse of RandoUnmapPokedexNum, for the Pokedex AREA screen to restore the
+; species on the page once it has finished searching for the one it replaced.
+RandoRemapPokedexNum::
+	ld a, [wPokedexNum]
+	ld e, a
+	call ApplyRandoSpecies
+	ld a, e
+	ld [wPokedexNum], a
+	ret
+
 ; Remaps the starter being shown and given in Oak's Lab.
 ; wPlayerStarter and wRivalStarter are left holding the original constants:
 ; StarterToPartyID identifies a rival party by comparing against them, so they
@@ -394,6 +420,9 @@ DEF RANDO_PALETTE_DENSITIES EQU 16
 ; lookup already checks it, and rolling regardless keeps a route stable if they
 ; switch it on part way through.
 RandoRollWildPalettes::
+	ld a, [wCurMap]
+	cp BILLS_GARDEN
+	ret z ; its pond is not shuffled, so its hand placed palettes stand
 	call RandoSramOn
 	call RandoEnabled
 	jr z, .done
@@ -456,10 +485,16 @@ RandoRollWildPalettes::
 .done
 	jp RandoSramOff
 
-; Remaps the wild data ram copies in place, after LoadWildDataCommon fills them.
+; Remaps the wild data ram copies in place, after LoadWildDataCommon fills them
+; for the map in e, which the Town Map preview picks rather than wCurMap.
 ; Slot order is kept so the WildPalettePointers flags stay aligned, and a rate of
 ; 0 means that buffer was never copied and still holds the last map's data.
+; Bill's Garden pond keeps its Pikachu: the battle, nickname and palette code
+; there all expect it.
 RandoRemapWildData::
+	ld a, e
+	cp BILLS_GARDEN
+	ret z
 	call RandoSramOn
 	call RandoEnabled
 	jr z, .done

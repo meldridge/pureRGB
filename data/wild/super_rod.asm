@@ -154,16 +154,6 @@ CheckSuperRodGroupForMon:
 	ret
 
 FindSuperRodLocations:
-; As with the grass and cave nests, the
-; table below is the rom's, so search for the species this seed replaced.
-	ld a, [wPokedexNum]
-	push af
-	callfar RandoUnmapPokedexNum ; PureRGBnote: ADDED: randomizer mode
-	call .search
-	pop af
-	ld [wPokedexNum], a
-	ret
-.search
 	ld de, wTownMapCoords
 	ld hl, SuperRodData
 .loop

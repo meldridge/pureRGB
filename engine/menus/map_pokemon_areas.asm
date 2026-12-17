@@ -33,9 +33,6 @@ DEF STATE_SUPER_ROD_AREAS EQU 4
 GetAreaDisplayTypes:
 	callfar CheckHasGrassCaveWater
 	ld hl, wTownMapAreaTypeFlags
-	ld a, [wPokedexNum]
-	cp PIKACHU
-	call z, .turnOffSurfLocationsIfNotChampYet
 	CheckEvent FLAG_VOLCANO_AREA_TURNED_OFF
 	jr z, .doneChecks
 	ld a, [wPokedexNum]
@@ -60,10 +57,6 @@ GetAreaDisplayTypes:
 	callfar CheckHasGoodRod
 	callfar CheckHasSuperRod
 	ret
-.turnOffSurfLocationsIfNotChampYet
-	; hide pikachu's secret surf encounter in bills garden if not champ yet
-	CheckEvent EVENT_BECAME_CHAMP
-	ret nz
 .forceNoWaterLocations
 	res BIT_HAS_WATER_LOCATIONS, [hl]
 	ret
@@ -162,6 +155,10 @@ DisplayWildLocations:
 	ld l, c
 	ld de, MonsNestText
 	call PlaceString
+
+	; PureRGBnote: ADDED: randomizer mode. Every table below is the rom's, so
+	; search for the species this seed put this one in place of, until exit.
+	callfar RandoUnmapPokedexNum
 
 	call SaveScreenTilesToBuffer1
 
@@ -264,7 +261,7 @@ DisplayWildLocations:
 .exit
 	xor a
 	ld [wMenuWatchedKeys], a
-	ret
+	jpfar RandoRemapPokedexNum ; PureRGBnote: ADDED: randomizer mode, back to the species on the page
 .getPrevState
 	; guaranteed to have one, but this function will get it into register b
 	call FindPrevMonAreaState

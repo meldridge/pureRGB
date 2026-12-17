@@ -294,8 +294,14 @@ InitVoltorbBattleCommon:
 	call TalkToTrainer
 	ld a, [wCurMapScript]
 	ld [wPowerPlantCurScript], a
+;;;;;;;;;; PureRGBnote: ADDED: randomizer mode. The ball only turns into a Voltorb if one is still in it.
+	callfar RandoRemapStaticOpponent
 	pop de
-	call LoadVoltorbSprite
+	ld a, [wEngagedTrainerClass]
+	ld hl, wCurOpponent
+	cp [hl]
+	call z, LoadVoltorbSprite
+;;;;;;;;;;
 	rst TextScriptEnd
 
 PowerPlantVoltorb1Text:

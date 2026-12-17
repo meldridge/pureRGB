@@ -1112,13 +1112,6 @@ def species_hooks_test(rom, syms, check):
               cpu.ram[syms["wCurPartySpecies"][1]] == species_map[ids[name]])
 
     cpu = fresh()
-    cur = syms["wCurOpponent"][1]
-    cpu.ram[cur] = ids["SNORLAX"]
-    until(cpu, "InitOpponent", "InitBattleCommon")
-    check("static: Snorlax remaps while its event identity stays intact",
-          cpu.ram[syms["wCurPartySpecies"][1]] == species_map[ids["SNORLAX"]] and
-          cpu.ram[cur] == ids["SNORLAX"])
-    cpu = fresh()
     count = syms["wSuperRodCount"][1]
     entries = bytes((3, 10, ids["MAGIKARP"], 15, ids["POLIWAG"], 20, ids["GOLDEEN"]))
     cpu.ram[count:count + len(entries)] = entries
@@ -1135,6 +1128,138 @@ def species_hooks_test(rom, syms, check):
     check("trade: both requested and offered species follow the wild mapping",
           cpu.ram[syms["wInGameTradeGiveMonSpecies"][1]] == species_map[ids["ABRA"]] and
           cpu.ram[syms["wInGameTradeReceiveMonSpecies"][1]] == species_map[ids["MR_MIME"]])
+
+
+def rom_offset(syms, name):
+    bank, addr = syms[name]
+    return addr if addr < 0x4000 else bank * 0x4000 + (addr - 0x4000)
+
+
+def rom_wild_tables(rom, syms):
+    """Map index -> (grass species, water species), read from WildDataPointers."""
+    base = rom_offset(syms, "WildDataPointers")
+    bank = syms["WildDataPointers"][0]
+    tables = []
+    while (ptr := rom[base] | rom[base + 1] << 8) != 0xFFFF:
+        p = bank * 0x4000 + (ptr - 0x4000)
+        found = []
+        for _ in range(2):
+            rate = rom[p]
+            p += 1
+            found.append([rom[p + 2 * i + 1] for i in range(10)] if rate else [])
+            p += 20 if rate else 0
+        tables.append(tuple(found))
+        base += 2
+    return tables
+
+
+def encounter_rule_test(rom, syms, check):
+    """Grass, water, rods and Power Plant statics map once; story battles and
+    Bill's Garden pond don't; the AREA screen finds what the seed actually rolls."""
+    ids = {name: index for index, name in parse_species_constants().items()}
+    seed = "AAAA"
+    template = primed(rom, syms, seed)
+    species_map = generate(rom, syms, seed)[0]
+    changed = [s for s in range(1, 191) if species_map[s] != s]
+    moved = changed[0]
+
+    def fresh():
+        cpu = Cpu(rom, 1)
+        cpu.ram[:] = template.ram
+        return cpu
+
+    def call(cpu, name):
+        cpu.bank, entry = syms[name]
+        cpu.ram[syms["hLoadedROMBank"][1]] = cpu.bank
+        cpu.steps = 0
+        cpu.run(entry)
+
+    # the map ids come from the code that tests them, so they can't drift
+    bills_garden = rom[rom_offset(syms, "RandoRemapWildData") + 2]
+    pond = rom_offset(syms, "BillsGardenPondHasMon")
+    assert rom[pond] == 0xFA and rom[pond + 3] == 0xCB, "CheckEvent shape changed"
+    champ_addr = rom[pond + 1] | rom[pond + 2] << 8
+    champ_bit = (rom[pond + 4] >> 3) & 7
+
+    grass = syms["wGrassMons"][1]
+    cpu = fresh()
+    cpu.ram[syms["wGrassRate"][1]] = 25
+    cpu.ram[syms["wWaterRate"][1]] = 25
+    pikachu = bytes(v for _ in range(20) for v in (30, ids["PIKACHU"]))
+    cpu.ram[grass:grass + 20] = bytes((5, moved) * 10)
+    cpu.ram[syms["wWaterMons"][1]:syms["wWaterMons"][1] + 20] = pikachu[:20]
+    cpu.e = bills_garden
+    call(cpu, "RandoRemapWildData")
+    check("wild: Bill's Garden pond keeps its Pikachu and its other buffer",
+          bytes(cpu.ram[syms["wWaterMons"][1]:syms["wWaterMons"][1] + 20]) == pikachu[:20]
+          and bytes(cpu.ram[grass:grass + 20]) == bytes((5, moved) * 10))
+
+    cpu = fresh()
+    cpu.a, cpu.b, cpu.c = 1, 20, moved
+    cpu.bank, cpu.pc = syms["RodResponse"]
+    cpu.ram[syms["hLoadedROMBank"][1]] = cpu.bank
+    cpu.push(0xF000)
+    while (cpu.bank if cpu.pc >= 0x4000 else 0, cpu.pc) != syms["RodResponse.next"]:
+        cpu.step()
+    check("fishing: a bite maps its species once and keeps its level",
+          cpu.ram[syms["wCurOpponent"][1]] == species_map[moved]
+          and cpu.ram[syms["wCurEnemyLevel"][1]] == 20)
+
+    for name in ("VOLTORB", "ELECTRODE", "ZAPDOS"):
+        cpu = fresh()
+        cpu.ram[syms["wCurOpponent"][1]] = ids[name]
+        call(cpu, "RandoRemapStaticOpponent")
+        expected = species_map[ids[name]]
+        check(f"static: Power Plant {name} maps through the wild table",
+              cpu.ram[syms["wCurOpponent"][1]] == expected
+              and cpu.ram[syms["wEnemyMonOrTrainerClass"][1]] == expected)
+    check("static: legendaries stand", species_map[ids["ZAPDOS"]] == ids["ZAPDOS"])
+
+    cpu = fresh()
+    cpu.ram[syms["wCurOpponent"][1]] = moved
+    cpu.bank, cpu.pc = syms["InitOpponent"]
+    cpu.push(0xF000)
+    while (cpu.bank, cpu.pc) != syms["InitBattleCommon"]:
+        cpu.step()
+    check("static: script battles keep the species they name",
+          cpu.ram[syms["wCurPartySpecies"][1]] == moved)
+
+    # AREA: what the seed rolls on each map, Bill's Garden pond left alone
+    tables = rom_wild_tables(rom, syms)
+    rolled = [tuple(set(t) if m == bills_garden else {species_map[s] for s in t}
+                    for t in pair) for m, pair in enumerate(tables)]
+    route23_grass = rolled[[m for m, pair in enumerate(tables)
+                            if pair[0].count(ids["CHANSEY"]) == 7][0]][0]
+    sample = sorted(route23_grass | {ids["PIKACHU"], species_map[ids["PIKACHU"]], moved})
+    for champ in (False, True):
+        wrong = []
+        for shown in sample:
+            expect = []
+            for kind in (0, 1):
+                maps = [m for m, pair in enumerate(rolled)
+                        if shown in pair[kind] and (m != bills_garden or champ)]
+                expect.append(maps)
+            cpu = fresh()
+            if champ:
+                cpu.ram[champ_addr] |= 1 << champ_bit
+            cpu.ram[syms["wPokedexNum"][1]] = shown
+            call(cpu, "RandoUnmapPokedexNum")
+            cpu.ram[syms["wTownMapAreaTypeFlags"][1]] = 0
+            call(cpu, "CheckHasGrassCaveWater")
+            flags = cpu.ram[syms["wTownMapAreaTypeFlags"][1]]
+            found = []
+            for kind, entry in ((0, "FindGrassCaveLocations"), (1, "FindWaterLocations")):
+                call(cpu, entry)
+                buf = syms["wBuffer"][1]
+                found.append(list(cpu.ram[buf:cpu.ram.index(0xFF, buf)]))
+            call(cpu, "RandoRemapPokedexNum")
+            if (sorted(found[0]) != expect[0] or sorted(found[1]) != expect[1]
+                    or bool(flags & 0x10) != bool(expect[0])
+                    or bool(flags & 0x20) != bool(expect[1])
+                    or cpu.ram[syms["wPokedexNum"][1]] != shown):
+                wrong.append(f"${shown:02X}")
+        check(f"area: flags and locations match actual rolls "
+              f"({'after' if champ else 'before'} Champion)", not wrong, " ".join(wrong))
 
 
 def prize_king_test(rom, syms, check):
@@ -1479,6 +1604,8 @@ def main():
     options_page5_test(check)
     settings_runtime_test(rom, syms, check)
     species_hooks_test(rom, syms, check)
+    print("\nencounter rule")
+    encounter_rule_test(rom, syms, check)
     prize_king_test(rom, syms, check)
     presentation_test(rom, syms, check)
 
