@@ -25,8 +25,10 @@ GenerateSpeciesMap:
 
 ; Both tables come from the same seed. The trainer one is built first and set
 ; aside, then the wild one is built in place from where the generator had got
-; to, which is what makes the two disagree. Only the wild table gets the
-; guardrail, since it decides what is catchable.
+; to, which is what makes the two disagree. The wild windows move only the
+; ordinary wild species among themselves, and tools/generate_species_pool.py
+; proves every such shuffle leaves catchable learners of each field move.
+	ld hl, RandoWindowLo
 	call ShufflePool
 	call ShuffleWithinWindows
 	ld hl, sRandoShuffle
@@ -34,9 +36,9 @@ GenerateSpeciesMap:
 	ld c, RANDO_POOL_SIZE
 	call RandoCopyBytes
 
+	ld hl, RandoWildWindowLo
 	call ShufflePool
 	call ShuffleWithinWindows
-	call HmGuardrail
 	call PickStarterSet
 
 ; Publish the key only once all tables are complete, with the version last.
@@ -103,156 +105,17 @@ PickStarterSet:
 	ld c, 3
 	jp RandoCopyBytes
 
-; Resets sRandoShuffle to the unshuffled pool.
+; Resets sRandoShuffle to the unshuffled pool, and selects the window tables
+; for the shuffle that follows: hl = a Lo table, whose Hi table follows it.
 ShufflePool:
+	ld a, l
+	ld [sRandoWindows], a
+	ld a, h
+	ld [sRandoWindows + 1], a
 	ld hl, RandoPool
 	ld de, sRandoShuffle
 	ld c, RANDO_POOL_SIZE
 	jp RandoCopyBytes
-
-; Guarantees at least one species catchable before Surf is needed can learn each
-; field move, otherwise a seed can be unwinnable.
-HmGuardrail:
-	xor a
-	ld [sRandoAnchorNext], a
-	ld a, 1 ; bit 0 = CUT, 1 = SURF, 2 = STRENGTH
-	ld [sRandoHmMask], a
-.nextMove
-	call AnchorHasMove
-	jr c, .satisfied
-	call RepairMove
-.satisfied
-	ld a, [sRandoHmMask]
-	add a
-	ld [sRandoHmMask], a
-	cp 1 << 3
-	jr nz, .nextMove
-	ret
-
-; carry set if some anchor's replacement learns the move in sRandoHmMask.
-AnchorHasMove:
-	ld hl, RandoAnchors
-	ld b, RANDO_NUM_ANCHORS
-.loop
-	ld a, [hli]
-	push hl
-	push bc
-	call ImageHasMove
-	pop bc
-	pop hl
-	ret c
-	dec b
-	jr nz, .loop
-	and a ; clear carry
-	ret
-
-; a = pool position. Carry set if the species now in that slot learns the move.
-ImageHasMove:
-	ld hl, sRandoShuffle
-	ld d, 0
-	ld e, a
-	add hl, de
-	ld a, [hl]
-	ld hl, RandoHmLearners
-	ld e, a
-	add hl, de
-	ld a, [sRandoHmMask]
-	and [hl]
-	ret z ; no carry
-	scf
-	ret
-
-; Swaps a learner into an anchor slot, staying inside the anchor's bucket so the
-; balance matching still holds. Falls through to the next anchor if that bucket
-; has no learner, and each repair spends a different anchor so repairs can't
-; undo each other.
-RepairMove:
-	ld a, RANDO_NUM_ANCHORS
-	ld hl, sRandoAnchorNext
-	sub [hl]
-	ret z ; every anchor already spent
-	ld b, a
-	ld a, [sRandoAnchorNext]
-	ld c, a
-	ld hl, RandoAnchors
-	ld d, 0
-	ld e, a
-	add hl, de
-.anchorLoop
-	ld a, [hli]
-	ld [sRandoI], a
-	push hl
-	push bc
-	call FindLearnerInWindow
-	pop bc
-	pop hl
-	jr c, .found
-	inc c
-	dec b
-	jr nz, .anchorLoop
-	ret ; no bucket can supply one, leave the seed as it is
-.found
-	ld [sRandoJ], a
-	inc c
-	ld a, c
-	ld [sRandoAnchorNext], a
-	jp SwapShuffleEntries
-
-; Scans the window of the position in sRandoI for a slot whose species learns the
-; move and can trade places with it. Carry set and a = that position if found.
-FindLearnerInWindow:
-	ld a, [sRandoI]
-	ld d, 0
-	ld e, a
-	ld hl, RandoWindowLo
-	add hl, de
-	ld a, [hl]
-	ld [sRandoLo], a
-	ld hl, RandoWindowHi
-	add hl, de
-	ld b, [hl]
-.scan
-	ld a, [sRandoLo]
-	cp b
-	jr z, .check
-	jr nc, .notFound
-.check
-	push bc
-	call ImageHasMove
-	pop bc
-	jr nc, .next
-	; the swap still has to respect both windows
-	push bc
-	ld a, [sRandoLo]
-	ld [sRandoJ], a
-	call SwapFitsWindows
-	pop bc
-	jr c, .found
-.next
-	ld hl, sRandoLo
-	inc [hl]
-	jr .scan
-.found
-	ld a, [sRandoLo]
-	scf
-	ret
-.notFound
-	and a
-	ret
-
-; Carry if sRandoI and sRandoJ may exchange occupants.
-SwapFitsWindows:
-	ld a, [sRandoI]
-	call OccupantOrigPos
-	ld b, a
-	ld a, [sRandoJ]
-	call FitsWindow
-	ret nc
-	ld a, [sRandoJ]
-	call OccupantOrigPos
-	ld b, a
-	ld a, [sRandoI]
-	jp FitsWindow
 
 ; Swaps sRandoShuffle[sRandoI] and sRandoShuffle[sRandoJ].
 SwapShuffleEntries:
@@ -327,11 +190,10 @@ PickWindowPartner:
 	ld a, [sRandoI]
 	ld d, 0
 	ld e, a
-	ld hl, RandoWindowLo
-	add hl, de
+	call WindowLoAddress
 	ld a, [hl]
 	ld [sRandoLo], a
-	ld hl, RandoWindowHi
+	ld de, RANDO_POOL_SIZE
 	add hl, de
 	ld a, [hl]
 	ld hl, sRandoLo
@@ -361,12 +223,11 @@ OccupantOrigPos:
 FitsWindow:
 	ld d, 0
 	ld e, a
-	ld hl, RandoWindowLo
-	add hl, de
+	call WindowLoAddress
 	ld a, b
 	cp [hl]
 	jr c, .no
-	ld hl, RandoWindowHi
+	ld de, RANDO_POOL_SIZE
 	add hl, de
 	ld a, [hl]
 	cp b
@@ -375,6 +236,15 @@ FitsWindow:
 	ret
 .no
 	and a
+	ret
+
+; de = position. hl = its entry in the selected Lo table.
+WindowLoAddress:
+	ld a, [sRandoWindows]
+	ld l, a
+	ld a, [sRandoWindows + 1]
+	ld h, a
+	add hl, de
 	ret
 
 ; a = random value in [0, c). c must be nonzero.

@@ -511,8 +511,8 @@ def parse_pool():
             else:
                 raise ValueError(f"unknown generated table value: {v}")
     return (sections["RandoPool"], sections["RandoWindowLo"],
-            sections["RandoWindowHi"], sections["RandoHmLearners"],
-            sections["RandoAnchors"])
+            sections["RandoWindowHi"], sections["RandoWildWindowLo"],
+            sections["RandoWildWindowHi"])
 
 
 def encode_seed(text):
@@ -1024,7 +1024,8 @@ BASE_TMHM = 20
 
 
 def hm_learners_test(rom, syms, pool, hm_learners, check):
-    """RandoHmLearners agrees with the assembled base stats, read via PokedexOrder."""
+    """The generator's HM learners agree with the assembled base stats, read via
+    PokedexOrder. The generator's proof rests on them."""
     def rom_offset(name):
         bank, addr = syms[name]
         return bank * 0x4000 + (addr - 0x4000)
@@ -1045,9 +1046,9 @@ def hm_learners_test(rom, syms, pool, hm_learners, check):
             n = flags[move] - 1
             if rom[tmhm + n // 8] & (1 << (n % 8)):
                 expected |= 1 << bit
-        if hm_learners[species] != expected:
-            wrong.append(f"${species:02X}: table {hm_learners[species]}, rom {expected}")
-    check("HM learner table matches the rom", not wrong, "; ".join(wrong))
+        if hm_learners.get(species, 0) != expected:
+            wrong.append(f"${species:02X}: generator {hm_learners.get(species, 0)}, rom {expected}")
+    check("HM learners match the rom", not wrong, "; ".join(wrong))
 
 
 def parse_starter_evolutions(rom, syms):
@@ -1341,14 +1342,31 @@ def main():
     sym_path = rom_path.with_suffix(".sym")
     rom = rom_path.read_bytes()
     syms = load_symbols(sym_path)
-    pool, win_lo, win_hi, hm_learners, anchors = parse_pool()
+    pool, win_lo, win_hi, wild_lo, wild_hi = parse_pool()
     poolset = set(pool)
     pos_of = {s: i for i, s in enumerate(pool)}
 
-    def in_window(original, replacement):
+    def in_window(original, replacement, lo=win_lo, hi=win_hi):
         """The replacement must sit inside the original position's window."""
-        return win_lo[pos_of[original]] <= pos_of[replacement] <= win_hi[pos_of[original]]
+        return lo[pos_of[original]] <= pos_of[replacement] <= hi[pos_of[original]]
 
+    import generate_species_pool as gen
+    names_index = {n: i for i, n in gen.parse_species_constants().items()}
+    hm_learners = gen.parse_hm_learners(gen.parse_base_stat_files(), names_index)
+    wild_tables = gen.parse_wild_tables()
+    wild_pool = {pool[p] for p in range(len(pool)) if wild_lo[p] != wild_hi[p]}
+    # Recompute each gate's bound from the emitted wild windows, rather than
+    # trusting the generator's own working.
+    gates = []
+    for bit, (move, maps, extra) in enumerate(gen.HM_GATES):
+        sources = sorted(names_index[n] for n in gen.gate_sources(wild_tables, maps, extra)
+                         if names_index.get(n) in wild_pool)
+        def non_learners(s, bit=bit):
+            p = pos_of[s]
+            return [pool[j] for j in range(wild_lo[p], wild_hi[p] + 1)
+                    if pool[j] in wild_pool and not hm_learners.get(pool[j], 0) & (1 << bit)]
+        gates.append((move, bit, sources,
+                      len(sources) - gen.max_matching(sources, non_learners)))
 
     from generate_species_pool import parse_species_constants, LEGENDARY_DEX
     name_of = parse_species_constants()
@@ -1369,6 +1387,12 @@ def main():
 
     print("HM learners")
     hm_learners_test(rom, syms, pool, hm_learners, check)
+    ordinary = {names_index[n] for n in gen.ordinary_wild_species(wild_tables)}
+    check("wild windows move exactly the ordinary wild species",
+          wild_pool == ordinary & poolset)
+    for move, _, sources, guaranteed in gates:
+        check(f"{move}: a learner is guaranteed among {len(sources)} sources",
+              guaranteed > 0)
     print()
 
     seeds = [1, 0x12345678, 0xDEADBEEF, 0xFFFF, 0xA5A5A5A5]
@@ -1383,8 +1407,10 @@ def main():
         images = [m[s] for s in pool]
         check("bijection over pool", sorted(images) == sorted(pool),
               f"{len(set(images))} distinct of {len(pool)}")
-        check("replacement within base-stat window",
-              all(in_window(s, m[s]) for s in pool))
+        check("replacement within its wild window",
+              all(in_window(s, m[s], wild_lo, wild_hi) for s in pool))
+        check("species outside the wild pool keep their wild identity",
+              all(m[s] == s for s in pool if s not in wild_pool))
         non_pool = [i for i in range(1, 191) if i not in poolset]
         check("non-pool species map to themselves", all(m[i] == i for i in non_pool))
         check("not the identity permutation", any(m[s] != s for s in pool),
@@ -1401,9 +1427,10 @@ def main():
         check("trainer table differs from the wild one",
               sum(1 for s in pool if mt[s] != m[s]) > len(pool) // 2,
               f"only {sum(1 for s in pool if mt[s] != m[s])} of {len(pool)} differ")
-        for bit, move in enumerate(("CUT", "SURF", "STRENGTH")):
-            reachable = [hm_learners[m[pool[p]]] & (1 << bit) for p in anchors]
-            check(f"a catchable mon can learn {move}", any(reachable))
+        for move, bit, sources, guaranteed in gates:
+            found = sum(1 for s in sources if hm_learners.get(m[s], 0) & (1 << bit))
+            check(f"{move}: at least {guaranteed} catchable learners", found >= guaranteed,
+                  f"only {found}")
         print()
 
     m1, _, _, _ = generate(rom, syms, 0x12345678)

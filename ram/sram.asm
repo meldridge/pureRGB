@@ -36,8 +36,7 @@ sRandoRngTemp:: ds 4
 sRandoLo:: db
 sRandoI:: db
 sRandoJ:: db
-sRandoHmMask:: db
-sRandoAnchorNext:: db
+sRandoWindows:: dw ; the Lo window table the current shuffle uses
 sRandoPI:: db
 sRandoPJ:: db
 

@@ -139,18 +139,37 @@ def parse_base_stat_files():
     return files
 
 
-# Maps reachable before Surf is needed. A seed is only unwinnable if nothing
-# catchable across all of these can learn the field moves.
-EARLY_MAPS = [
-    "Route1", "Route2", "ViridianForest", "Route22", "Route3",
-    "MtMoon1F", "MtMoonB1F", "MtMoonB2F", "Route4", "Route24", "Route25",
-    "Route5", "Route6", "Route7", "Route8", "Route9", "Route10",
-    "RockTunnel1F", "RockTunnelB1F", "Route11", "DiglettsCave",
-    "Route12", "Route13", "Route14", "Route15", "Route16", "Route17", "Route18",
-]
+WILD_MAPS = ROOT / "data/wild/maps"
+GOOD_ROD = ROOT / "data/wild/good_rod.asm"
+SUPER_ROD = ROOT / "data/wild/super_rod.asm"
+ITEM_EFFECTS = ROOT / "engine/items/item_effects.asm"
 
-# bit positions in the emitted RandoHmLearners table
+# Special locations rather than ordinary sources: the wild shuffle leaves their
+# species out of its pool, so the ordinary wild species stay exactly the set the
+# game already offers.
+SPECIAL_WILD_MAPS = {"BillsGarden", "CinnabarVolcano"}
+
+# Land encounters certain to be reachable before the first Cut tree.
+CUT_GATE_MAPS = [
+    "Route1", "Route2", "Route3", "Route4", "Route5", "Route6",
+    "Route22", "Route24", "Route25", "ViridianForest",
+    "MtMoon1F", "MtMoonB1F", "MtMoonB2F",
+]
+# Added before Surf or Strength is needed. Leaving reachable sources out only
+# weakens the bound, so the lists stay short of everything reachable.
+SURF_GATE_MAPS = CUT_GATE_MAPS + [
+    "Route7", "Route8", "Route9", "Route10", "Route11",
+    "RockTunnel1F", "RockTunnelB1F", "DiglettsCave",
+]
+# The Good Rod comes from Vermilion, whose docks fish the ocean table.
+SURF_GATE_TABLES = ["GoodRodMonsOcean"]
+
 HM_MOVES = ["CUT", "SURF", "STRENGTH"]
+HM_GATES = [
+    ("CUT", CUT_GATE_MAPS, []),
+    ("SURF", SURF_GATE_MAPS, SURF_GATE_TABLES),
+    ("STRENGTH", SURF_GATE_MAPS, SURF_GATE_TABLES),
+]
 
 
 def parse_tmhm_moves(text):
@@ -191,19 +210,77 @@ def parse_hm_learners(stat_files, names_to_index):
     return learners
 
 
-def parse_early_species(names_to_index):
-    """Internal indexes appearing in the wild data of the early maps."""
-    found = set()
-    for name in EARLY_MAPS:
-        path = ROOT / f"data/wild/maps/{name}.asm"
-        if not path.exists():
-            continue
+def level_species(line):
+    """The species in a `db level, SPECIES` line, or None."""
+    m = re.match(r"^db\s+-?\d+\s*,\s*([A-Z][A-Z0-9_]*)$", line.split(";")[0].strip())
+    return m.group(1) if m else None
+
+
+def parse_wild_tables():
+    """Species names by encounter table.
+
+    Maps give "<Map>:grass" and "<Map>:water"; the rods give their own labels.
+    Debug-only slots name no species and drop out.
+    """
+    tables = {}
+    for path in sorted(WILD_MAPS.glob("*.asm")):
+        current = None
         for line in path.read_text().splitlines():
-            line = line.split(";")[0].strip()
-            m = re.match(r"^db\s+\d+\s*,\s*([A-Z0-9_]+)\s*$", line)
-            if m and m.group(1) in names_to_index:
-                found.add(names_to_index[m.group(1)])
+            code = line.split(";")[0].strip()
+            if code.startswith("def_grass_wildmons"):
+                current = f"{path.stem}:grass"
+            elif code.startswith("def_water_wildmons"):
+                current = f"{path.stem}:water"
+            elif code.startswith(("end_grass_wildmons", "end_water_wildmons")):
+                current = None
+            elif current and (species := level_species(code)):
+                tables.setdefault(current, set()).add(species)
+    for path in (GOOD_ROD, SUPER_ROD):
+        current = None
+        for line in path.read_text().splitlines():
+            code = line.split(";")[0].strip()
+            if m := re.match(r"^(\w+):", code):
+                current = m.group(1)
+            elif current and (species := level_species(code)):
+                tables.setdefault(current, set()).add(species)
+    old_rod = re.search(r"^ItemUseOldRod:(.*?)jp RodResponse", ITEM_EFFECTS.read_text(),
+                        re.M | re.S)
+    tables["OldRod"] = set(re.findall(r"lb bc, \d+, ([A-Z_]+)", old_rod.group(1)))
+    return tables
+
+
+def ordinary_wild_species(tables):
+    """Species in every wild table except the special locations'."""
+    return set().union(*(species for name, species in tables.items()
+                         if name.split(":")[0] not in SPECIAL_WILD_MAPS))
+
+
+def gate_sources(tables, maps, extra):
+    """Species catchable on the land of these maps and in the extra tables."""
+    found = set()
+    for name in maps:
+        if f"{name}:grass" not in tables:
+            raise SystemExit(f"HM gate names {name}, which has no land encounters")
+        found |= tables[f"{name}:grass"]
+    for name in extra:
+        found |= tables[name]
     return found
+
+
+def max_matching(sources, targets_of):
+    """Size of a maximum matching from sources to the targets each may take."""
+    owner = {}
+
+    def augment(s, seen):
+        for t in targets_of(s):
+            if t not in seen:
+                seen.add(t)
+                if t not in owner or augment(owner[t], seen):
+                    owner[t] = s
+                    return True
+        return False
+
+    return sum(1 for s in sources if augment(s, set()))
 
 
 def flatten(name):
@@ -416,11 +493,78 @@ def main():
         print(f"  dropped ${index:02X} {name:<20} {why}")
 
     n = len(pool)
-    bsts = [bst for _, _, bst in pool]
+    window_lo, window_hi = make_windows([bst for _, _, bst in pool])
+    widths = [window_hi[i] - window_lo[i] + 1 for i in range(n)]
+    print(f"window sizes: min {min(widths)}, max {max(widths)}, "
+          f"mean {sum(widths) / n:.1f}")
 
-    # Widest run of indexes each position may exchange with. Sorted order makes
-    # these contiguous, and comparing against the smaller total keeps the
-    # relation mutual: j is in i's window exactly when i is in j's.
+    # The wild shuffle permutes only the ordinary wild species, so it neither
+    # adds nor removes anything from what is catchable. Its windows come from
+    # the same rule applied to that subsequence, then point back into the pool;
+    # every other position keeps only itself.
+    tables = parse_wild_tables()
+    wild_names = ordinary_wild_species(tables)
+    wild_positions = [i for i, (_, name, _) in enumerate(pool) if name in wild_names]
+    sub_lo, sub_hi = make_windows([pool[i][2] for i in wild_positions])
+    wild_lo, wild_hi = list(range(n)), list(range(n))
+    for k, i in enumerate(wild_positions):
+        wild_lo[i], wild_hi[i] = wild_positions[sub_lo[k]], wild_positions[sub_hi[k]]
+    print(f"wild pool: {len(wild_positions)} species")
+
+    learners = parse_hm_learners(stat_files, names_to_index)
+    print_hm_bounds(pool, wild_positions, sub_lo, sub_hi, tables, learners)
+
+    lines = [
+        "; Generated by tools/generate_species_pool.py -- do not edit by hand.",
+        "; Valid randomizer species sorted by base-stat total, with the range of",
+        "; positions each may be exchanged with.",
+        "",
+        "RandoPool::",
+        "\ttable_width 1",
+    ]
+    lines += [f"\tdb {name} ; {bst}" for _, name, bst in pool]
+    lines += [f"\tassert_table_length RANDO_POOL_SIZE", ""]
+
+    # each Hi table directly follows its Lo, so one pointer selects a pair
+    lines += ["; trainer windows, over the whole pool"]
+    for label, table in (("RandoWindowLo", window_lo), ("RandoWindowHi", window_hi)):
+        lines += [f"{label}::", "\ttable_width 1"]
+        lines += [f"\tdb {v}" for v in table]
+        lines += [f"\tassert_table_length RANDO_POOL_SIZE", ""]
+    lines += ["; wild windows: only the ordinary wild species move"]
+    for label, table in (("RandoWildWindowLo", wild_lo), ("RandoWildWindowHi", wild_hi)):
+        lines += [f"{label}::", "\ttable_width 1"]
+        lines += [f"\tdb {v}" for v in table]
+        lines += [f"\tassert_table_length RANDO_POOL_SIZE", ""]
+    lines += [
+        "\tASSERT RandoWindowHi == RandoWindowLo + RANDO_POOL_SIZE",
+        "\tASSERT RandoWildWindowHi == RandoWildWindowLo + RANDO_POOL_SIZE",
+        "",
+    ]
+
+    # species index -> position in RandoPool, so a shuffled entry can be checked
+    # against the window of wherever it has landed
+    pos_of = {idx: i for i, (idx, _, _) in enumerate(pool)}
+    lines += [
+        "; position in RandoPool for each species index, 255 if not in the pool",
+        "RandoPoolPos::",
+        "\ttable_width 1",
+    ]
+    lines += [f"\tdb {pos_of.get(i, 255)}" for i in range(NUM_INDEXES + 1)]
+    lines += [f"\tassert_table_length {NUM_INDEXES + 1}", ""]
+
+    lines, starter_sets = emit_rest(lines, names, NUM_INDEXES, stat_files,
+                                    dex_name_of_number)
+    return write_outputs(args, lines, pool, starter_sets)
+
+
+def make_windows(bsts):
+    """Widest run of positions each sorted entry may exchange with.
+
+    Sorted order makes these contiguous, and comparing against the smaller
+    total keeps the relation mutual: j is in i's window exactly when i is in j's.
+    """
+    n = len(bsts)
     window_lo, window_hi = [], []
     for i, bst in enumerate(bsts):
         lo = i
@@ -457,68 +601,44 @@ def main():
     for i in range(n):
         for j in range(window_lo[i], window_hi[i] + 1):
             assert window_lo[j] <= i <= window_hi[j], \
-                f"{pool[i][1]} may take {pool[j][1]} but not the reverse"
+                f"position {i} may take {j} but not the reverse"
+    return window_lo, window_hi
 
-    widths = [window_hi[i] - window_lo[i] + 1 for i in range(n)]
-    print(f"window sizes: min {min(widths)}, max {max(widths)}, "
-          f"mean {sum(widths) / n:.1f}")
 
-    lines = [
-        "; Generated by tools/generate_species_pool.py -- do not edit by hand.",
-        "; Valid randomizer species sorted by base-stat total, with the range of",
-        "; positions each may be exchanged with.",
-        "",
-        "RandoPool::",
-        "\ttable_width 1",
-    ]
-    lines += [f"\tdb {name} ; {bst}" for _, name, bst in pool]
-    lines += [f"\tassert_table_length RANDO_POOL_SIZE", ""]
+def hm_bounds(pool, wild_positions, sub_lo, sub_hi, tables, learners):
+    """For each field move: gate sources, most non-learners, guaranteed learners.
 
-    for label, table in (("RandoWindowLo", window_lo), ("RandoWindowHi", window_hi)):
-        lines += [f"{label}::", "\ttable_width 1"]
-        lines += [f"\tdb {v}" for v in table]
-        lines += [f"\tassert_table_length RANDO_POOL_SIZE", ""]
+    Each source species is replaced by one inside its wild window, each
+    replacement used once, and identity allowed. A maximum matching of sources
+    to non-learners is the most sources any legal shuffle can leave without the
+    move, so the rest must be learners in every shuffle.
+    """
+    k_of = {pool[i][1]: k for k, i in enumerate(wild_positions)}
+    names = [pool[i][1] for i in wild_positions]
+    index_of = {pool[i][1]: pool[i][0] for i in wild_positions}
+    bounds = []
+    for bit, (move, maps, extra) in enumerate(HM_GATES):
+        sources = sorted(k_of[s] for s in gate_sources(tables, maps, extra) if s in k_of)
+        def non_learners(k, bit=bit):
+            return [j for j in range(sub_lo[k], sub_hi[k] + 1)
+                    if not learners.get(index_of[names[j]], 0) & (1 << bit)]
+        avoided = max_matching(sources, non_learners)
+        bounds.append((move, len(sources), avoided, len(sources) - avoided))
+    return bounds
 
-    # species index -> position in RandoPool, so a shuffled entry can be checked
-    # against the window of wherever it has landed
-    pos_of = {idx: i for i, (idx, _, _) in enumerate(pool)}
-    lines += [
-        "; position in RandoPool for each species index, 255 if not in the pool",
-        "RandoPoolPos::",
-        "\ttable_width 1",
-    ]
-    lines += [f"\tdb {pos_of.get(i, 255)}" for i in range(NUM_INDEXES + 1)]
-    lines += [f"\tassert_table_length {NUM_INDEXES + 1}", ""]
 
-    # HM learner flags, indexed by internal species index so the guardrail can
-    # look straight up whatever a shuffle slot now holds.
-    learners = parse_hm_learners(stat_files, names_to_index)
-    lines += [
-        "; bit 0 = " + ", bit 1 = ".join(HM_MOVES[:2]) + f", bit 2 = {HM_MOVES[2]}",
-        "; indexed by internal species index",
-        "RandoHmLearners::",
-        "\ttable_width 1",
-    ]
-    for i in range(0, NUM_INDEXES + 1):
-        lines.append(f"\tdb {learners.get(i, 0)}")
-    lines += [f"\tassert_table_length {NUM_INDEXES + 1}", ""]
+def print_hm_bounds(pool, wild_positions, sub_lo, sub_hi, tables, learners):
+    bounds = hm_bounds(pool, wild_positions, sub_lo, sub_hi, tables, learners)
+    print("HM gates: sources, most non-learners, guaranteed learners")
+    for move, sources, avoided, guaranteed in bounds:
+        print(f"  {move:<9} {sources:>3} {avoided:>3} {guaranteed:>3}")
+    zero = [move for move, _, _, guaranteed in bounds if guaranteed == 0]
+    if zero:
+        raise SystemExit(f"no learner guaranteed for {', '.join(zero)}: "
+                         "review the gate sources or the windows")
 
-    early = parse_early_species(names_to_index)
-    anchors = [i for i, (idx, _, _) in enumerate(pool) if idx in early]
-    lines += [
-        "; pool positions of species catchable before Surf is needed. If none of",
-        "; their replacements can learn a field move, the guardrail swaps one in.",
-        f"DEF RANDO_NUM_ANCHORS EQU {len(anchors)}",
-        "RandoAnchors::",
-        "\ttable_width 1",
-    ]
-    lines += [f"\tdb {a}" for a in anchors]
-    lines += [f"\tassert_table_length RANDO_NUM_ANCHORS", ""]
-    print(f"early anchors: {len(anchors)} pool positions")
-    for i, move in enumerate(HM_MOVES):
-        n = sum(1 for idx, _, _ in pool if learners.get(idx, 0) & (1 << i))
-        print(f"  {move}: {n} of {len(pool)} pool species can learn it")
 
+def emit_rest(lines, names, NUM_INDEXES, stat_files, dex_name_of_number):
     # what each species evolves into, for carrying the rival's starter forward
     evolves = parse_evolutions()
     lines += [
@@ -546,7 +666,10 @@ def main():
     for label, members in starter_sets:
         lines.append(f"\tdb {', '.join(members)} ; {label}")
     lines += ["\tassert_table_length RANDO_NUM_STARTER_SETS", ""]
+    return lines, starter_sets
 
+
+def write_outputs(args, lines, pool, starter_sets):
     constants = "\n".join([
         "; Generated by tools/generate_species_pool.py -- do not edit by hand.",
         "; Sizes of the randomizer species pool in data/randomizer/species_pool.asm.",
