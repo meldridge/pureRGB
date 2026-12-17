@@ -701,16 +701,26 @@ RandoCopyBytes:
 	ret
 
 ; PureRGBnote: ADDED: randomizer mode. Keep the original line, which names the
-; gift, unless gifts are randomized. Both text pointers must belong to the same
-; bank. hl = original text, de = randomizer text; returns hl = selected text.
+; gift, unless this game hands over something else; then the randomizer line,
+; with the species it became in wNameBuffer. Both text pointers must belong to
+; the same bank. hl = original text, de = randomizer text, c = the gift's
+; vanilla species; returns hl = selected text.
 RandoSelectGiftText::
-	call RandoEnabled
-	ret z
-	ld a, [wRandoFlags]
-	bit RANDO_GIFTS, a
-	ret z
-	ld h, d
-	ld l, e
+	push de
+	push hl
+	push bc
+	ld e, c
+	call ApplyRandoGiftSpecies
+	pop bc
+	pop hl
+	ld a, e
+	pop de
+	cp c
+	ret z ; unchanged, so the original line still holds
+	ld [wNamedObjectIndex], a
+	push de
+	call GetMonName
+	pop hl
 	ret
 
 RandoPrintGiftText:
@@ -719,90 +729,37 @@ RandoPrintGiftText:
 
 ; PureRGBnote: ADDED: randomizer mode.
 ; de = vanilla prize text in the caller's bank; returns hl in that same bank.
-; Recognition uses the original prize species, but dialogue names the mon in
-; hand. wNamedObjectIndex aliases wPokedexNum, so restore it after text lookup.
+; Recognition uses the original prize species in wPokedexNum, but dialogue
+; names the mon in hand. wNamedObjectIndex aliases wPokedexNum, so restore it
+; after text lookup.
 RandoSelectPrizeKingText::
 	ld h, d
 	ld l, e
 	ld de, RandoPrizeKingGenericText
+	ld a, [wPokedexNum]
+	ld c, a
 	call RandoSelectGiftText
 	ld a, [wCurPartySpecies]
 	ld [wNamedObjectIndex], a
 	jp GetMonName ; preserves the selected text pointer in hl
 
-RandoMagikarpOfferText::
+MACRO rando_gift_text
+; label, the gift's vanilla species, original text, randomizer text
+\1::
 	text_asm
+	ld c, \2
 	ld hl, .original
 	ld de, .randomized
 	call RandoPrintGiftText
 	rst TextScriptEnd
 .original
-	text_far_end _MtMoonPokecenterMagikarpSalesmanIGotADealText
+	text_far_end \3
 .randomized
-	text_far_end _RandoMagikarpOfferText
+	text_far_end \4
+ENDM
 
-RandoHitmonleeOfferText::
-	text_asm
-	ld hl, .original
-	ld de, .randomized
-	call RandoPrintGiftText
-	rst TextScriptEnd
-.original
-	text_far_end _FightingDojoHitmonleePokeBallText
-.randomized
-	text_far_end _RandoHitmonleeOfferText
-
-RandoHitmonchanOfferText::
-	text_asm
-	ld hl, .original
-	ld de, .randomized
-	call RandoPrintGiftText
-	rst TextScriptEnd
-.original
-	text_far_end _FightingDojoHitmonchanPokeBallText
-.randomized
-	text_far_end _RandoHitmonchanOfferText
-
-RandoLaprasDescriptionText::
-	text_asm
-	ld hl, .original
-	ld de, .randomized
-	call RandoPrintGiftText
-	rst TextScriptEnd
-.original
-	text_far_end _SilphCo7FSilphWorkerM1LaprasDescriptionText
-.randomized
-	text_far_end _RandoLaprasDescriptionText
-
-RandoLaprasAlreadyText::
-	text_asm
-	ld hl, .original
-	ld de, .randomized
-	call RandoPrintGiftText
-	rst TextScriptEnd
-.original
-	text_far_end _LaprasGuySilphCoAlreadyText
-.randomized
-	text_far_end _RandoLaprasAlreadyText
-
-RandoOmanytePaperText::
-	text_asm
-	ld hl, .original
-	ld de, .randomized
-	call RandoPrintGiftText
-	rst TextScriptEnd
-.original
-	text_far_end _FossilGuysPaperTextOmanyte
-.randomized
-	text_far_end _RandoOmanytePaperText
-
-RandoKabutoPaperText::
-	text_asm
-	ld hl, .original
-	ld de, .randomized
-	call RandoPrintGiftText
-	rst TextScriptEnd
-.original
-	text_far_end _FossilGuysPaperTextKabuto
-.randomized
-	text_far_end _RandoKabutoPaperText
+	rando_gift_text RandoMagikarpOfferText, MAGIKARP, _MtMoonPokecenterMagikarpSalesmanIGotADealText, _RandoMagikarpOfferText
+	rando_gift_text RandoHitmonleeOfferText, HITMONLEE, _FightingDojoHitmonleePokeBallText, _RandoDojoOfferText
+	rando_gift_text RandoHitmonchanOfferText, HITMONCHAN, _FightingDojoHitmonchanPokeBallText, _RandoDojoOfferText
+	rando_gift_text RandoLaprasDescriptionText, LAPRAS, _SilphCo7FSilphWorkerM1LaprasDescriptionText, _RandoLaprasDescriptionText
+	rando_gift_text RandoLaprasAlreadyText, LAPRAS, _LaprasGuySilphCoAlreadyText, _RandoLaprasAlreadyText

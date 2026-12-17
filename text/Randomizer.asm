@@ -45,26 +45,27 @@ _RandoMagikarpOfferText::
 	cont "just for you!"
 
 	para "I'll let you have"
-	line "a swell #MON"
+	line "a swell @"
+	text_ram_namebuffer
+	text_start
 	cont "for just ¥500!"
 	cont "What do you say?"
 	done
 
-_RandoHitmonleeOfferText::
+_RandoDojoOfferText::
 	text "You want the"
-	line "#MON in this"
-	cont "# BALL?"
-	done
-
-_RandoHitmonchanOfferText::
-	text "You want the"
-	line "#MON in this"
-	cont "# BALL?"
+	line "@"
+	text_ram_namebuffer
+	text "?"
 	done
 
 _RandoLaprasDescriptionText::
-	text "This #MON is"
-	line "very intelligent."
+	text "It's @"
+	text_ram_namebuffer
+	text "!"
+
+	para "It's very"
+	line "intelligent."
 
 	para "We kept it in our"
 	line "lab, but it will"
@@ -73,12 +74,16 @@ _RandoLaprasDescriptionText::
 
 	para "I think you will"
 	line "be a good trainer"
-	cont "for this #MON!"
+	cont "for @"
+	text_ram_namebuffer
+	text "!"
 	done
 
 _RandoLaprasAlreadyText::
 	text "Hey! It's you!"
-	line "How's your #MON"
+	line "How's @"
+	text_ram_namebuffer
+	text_start
 	cont "doing?"
 	para "I guess you're"
 	line "saving us from"
@@ -88,20 +93,6 @@ _RandoLaprasAlreadyText::
 	line "hands then!"
 	para "Take this!"
 	prompt
-
-_RandoOmanytePaperText::
-	text "Your research"
-	line "into reviving"
-	cont "a fossil will"
-	cont "not go unnoticed."
-	done
-
-_RandoKabutoPaperText::
-	text "Your research"
-	line "into reviving"
-	cont "a fossil will"
-	cont "not go unnoticed."
-	done
 
 _RandoPrizeKingText::
 	text "@"

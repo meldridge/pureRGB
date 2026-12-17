@@ -1498,28 +1498,42 @@ def prize_king_test(rom, syms, check):
 
 
 def presentation_test(rom, syms, check):
-    """Execute every text selector with vanilla, disabled, and enabled states."""
-    wrappers = ("MagikarpOffer", "HitmonleeOffer", "HitmonchanOffer",
-                "LaprasDescription", "LaprasAlready", "OmanytePaper", "KabutoPaper")
-    for suffix in wrappers:
-        name = f"Rando{suffix}Text"
+    """Execute every gift text selector with vanilla, disabled, and enabled
+    states: the randomizer line, naming what the gift became, only when it
+    changed."""
+    src = (ROOT / "engine/randomizer/randomizer.asm").read_text()
+    wrappers = re.findall(r"^\trando_gift_text (\w+), (\w+),", src, re.M)
+    index_of = {v: k for k, v in parse_species_constants().items()}
+    species_map = generate(rom, syms, "TEXTTEST")[0]
+    template = primed(rom, syms, "TEXTTEST")
+    names = rom_offset(syms, "MonsterNames")
+    name_buf = syms["wNameBuffer"][1]
+    check("text: every gift wrapper found", len(wrappers) == 5, f"{wrappers}")
+    for name, species in wrappers:
+        vanilla = index_of[species]
+        moved = species_map[vanilla]
         for seed, flags in GIFT_FLAG_CASES:
             bank, entry = syms[name]
             cpu = Cpu(rom, bank)
             if seed:
-                set_seed(cpu, syms, "TEXTTEST")
+                cpu.ram[:] = template.ram
             cpu.ram[syms["wRandoFlags"][1]] = flags
+            cpu.ram[syms["hLoadedROMBank"][1]] = bank
             assert cpu.rd(entry) == 8  # TX_ASM: the text engine enters the following code
             cpu.pc = entry + 1
-            for _ in range(100):
+            for _ in range(200_000):
                 if cpu.pc == syms["PrintText"][1]:
                     break
                 cpu.step()
             else:
                 raise AssertionError(f"{name} did not select a text")
-            selected = "randomized" if seed and flags & GIFT_BIT else "original"
-            check(f"text: {suffix}, seed={seed}, flags={flags} uses {selected}",
-                  cpu.get_hl() == syms[f"{name}.{selected}"][1])
+            randomized = seed and flags & GIFT_BIT and moved != vanilla
+            selected = "randomized" if randomized else "original"
+            named = (not randomized or
+                     bytes(cpu.ram[name_buf:name_buf + 10]).rstrip(b"\x50")
+                     == rom[names + (moved - 1) * 10:names + moved * 10].rstrip(b"\x50"))
+            check(f"text: {name}, seed={seed}, flags={flags} uses {selected}",
+                  cpu.get_hl() == syms[f"{name}.{selected}"][1] and named)
 
 
 def settings_runtime_test(rom, syms, check):
