@@ -670,7 +670,29 @@ def save_format_test(rom, syms, check):
     def blank(cpu):
         cpu.ram[seedaddr:seedaddr + 8] = b"\x50" * 8
 
+    key = syms["sRandoCacheKey"][1]
+
+    def prototype_magic(cpu, seed=b"\x47\x85\x0f\xbf"):
+        zero(cpu)
+        cpu.ram[key:key + 8] = b"RAND" + seed
+
     check("save: ordinary save is accepted", not checked(zero))
+    check("save: first prototype's SRAM magic is refused", checked(prototype_magic))
+    check("save: prototype magic with no seed is an ordinary game",
+          not checked(lambda cpu: prototype_magic(cpu, bytes(4))))
+    cpu = primed(rom, syms, "SAVEFMT")
+    prototype_magic(cpu)
+    cpu.bank, entry = syms["RandoForgetPrototype"]
+    cpu.run(entry)
+    cpu.bank, entry = syms["RandoCheckSaveBytes"]
+    cpu.run(entry)
+    check("save: saving clears a prototype's magic", not cpu.flag(C))
+    cpu = primed(rom, syms, "SAVEFMT")
+    before = bytes(cpu.ram[key:key + 11])
+    cpu.bank, entry = syms["RandoForgetPrototype"]
+    cpu.run(entry)
+    check("save: saving leaves this build's cache key alone",
+          bytes(cpu.ram[key:key + 11]) == before)
     check("save: tagged randomizer save is accepted", not checked(lambda cpu: None))
     for name, setup in (("untagged prototype", prototype), ("unknown format", unknown_tag),
                         ("unknown setting bit", unknown_flag), ("no settings", no_flags),

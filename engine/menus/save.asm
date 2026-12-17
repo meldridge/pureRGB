@@ -273,6 +273,7 @@ SavePartyAndDexData::
 	ret
 
 SaveGameData::
+	callfar RandoForgetPrototype ; PureRGBnote: ADDED: randomizer mode
 	ld a, $2
 	ld [wSaveFileStatus], a
 	call SaveMainData
