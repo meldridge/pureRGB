@@ -153,6 +153,23 @@ EARLY_MAPS = [
 HM_MOVES = ["CUT", "SURF", "STRENGTH"]
 
 
+def parse_tmhm_moves(text):
+    """Move names passed to the tmhm macro, following its line continuations."""
+    moves = set()
+    continued = False
+    for line in text.splitlines():
+        code = line.split(";")[0].strip()
+        if not continued:
+            if not re.match(r"tmhm\b", code):
+                continue
+            code = code[len("tmhm"):]
+        continued = code.endswith("\\")
+        moves |= {m.strip() for m in code.rstrip("\\").split(",") if m.strip()}
+        if not continued:
+            break
+    return moves
+
+
 def parse_hm_learners(stat_files, names_to_index):
     """Species internal index -> bitmask of which field moves it can learn."""
     learners = {}
@@ -165,10 +182,7 @@ def parse_hm_learners(stat_files, names_to_index):
         index = names_to_index.get(species_name)
         if index is None:
             continue
-        # the tmhm macro takes a backslash continued list of move names
-        block = re.search(r"tmhm\s*\\(.*?)\n\s*;\s*end", text, re.S)
-        body = block.group(1) if block else ""
-        moves = {t.strip().rstrip(",\\").strip() for t in body.split()}
+        moves = parse_tmhm_moves(text)
         bits = 0
         for i, move in enumerate(HM_MOVES):
             if move in moves:

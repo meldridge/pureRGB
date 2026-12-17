@@ -1009,6 +1009,47 @@ def rival_chain_test(rom, syms, seed, starters, check):
     check("rival: ordinary trainers are unaffected", ordinary != stage1 or evo(his) == 0)
 
 
+def parse_hm_flag_numbers():
+    """TM/HM flag number of each field move: HMs follow the TMs, in add_hm order."""
+    text = (ROOT / "constants/item_constants.asm").read_text()
+    num_tms = int(re.search(r"^DEF NUM_TMS EQU (\d+)$", text, re.M).group(1))
+    hms = re.findall(r"^\s*add_hm\s+(\w+)", text, re.M)
+    return {move: num_tms + 1 + hms.index(move) for move in ("CUT", "SURF", "STRENGTH")}
+
+
+# offset of the tm/hm bitfield in a base data entry, after the dex number,
+# stats, types, catch rate, exp, pic size and pointers, moves and growth rate
+# (constants/pokemon_data_constants.asm)
+BASE_TMHM = 20
+
+
+def hm_learners_test(rom, syms, pool, hm_learners, check):
+    """RandoHmLearners agrees with the assembled base stats, read via PokedexOrder."""
+    def rom_offset(name):
+        bank, addr = syms[name]
+        return bank * 0x4000 + (addr - 0x4000)
+    base = rom_offset("BaseStats")
+    num_dex = 151
+    size, rest = divmod(rom_offset("NonDexMonsBaseStats") - base, num_dex)
+    check("base stats entries are evenly sized", rest == 0)
+    check("base stats entries are in dex order",
+          all(rom[base + d * size] == d + 1 for d in range(num_dex)))
+    dex_order = rom_offset("PokedexOrder")
+    flags = parse_hm_flag_numbers()
+    wrong = []
+    for species in pool:
+        dex = rom[dex_order + species - 1]
+        tmhm = base + (dex - 1) * size + BASE_TMHM
+        expected = 0
+        for bit, move in enumerate(("CUT", "SURF", "STRENGTH")):
+            n = flags[move] - 1
+            if rom[tmhm + n // 8] & (1 << (n % 8)):
+                expected |= 1 << bit
+        if hm_learners[species] != expected:
+            wrong.append(f"${species:02X}: table {hm_learners[species]}, rom {expected}")
+    check("HM learner table matches the rom", not wrong, "; ".join(wrong))
+
+
 def parse_starter_evolutions(rom, syms):
     """RandoEvolvesTo straight out of the rom."""
     bank, addr = syms["RandoEvolvesTo"]
@@ -1325,6 +1366,10 @@ def main():
             failures.append(name)
 
     print(f"rom: {rom_path.name}   pool: {len(pool)} species\n")
+
+    print("HM learners")
+    hm_learners_test(rom, syms, pool, hm_learners, check)
+    print()
 
     seeds = [1, 0x12345678, 0xDEADBEEF, 0xFFFF, 0xA5A5A5A5]
     seeds += [(i * 0x9E3779B1) & 0xFFFFFFFF for i in range(1, 26)]

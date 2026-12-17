@@ -680,7 +680,7 @@ RandoHmLearners::
 	db 0
 	db 5
 	db 3
-	db 0
+	db 7
 	db 7
 	db 1
 	db 0
@@ -772,7 +772,7 @@ RandoHmLearners::
 	db 5
 	db 5
 	db 1
-	db 0
+	db 6
 	db 0
 	db 0
 	db 1
@@ -829,9 +829,9 @@ RandoHmLearners::
 	db 0
 	db 0
 	db 5
-	db 0
+	db 7
 	db 5
-	db 0
+	db 7
 	db 5
 	db 0
 	db 0
