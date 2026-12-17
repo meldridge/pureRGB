@@ -1258,6 +1258,68 @@ def rival_chain_test(rom, syms, seed, starters, check):
     ordinary = call(index["CHARMELEON"], 0, index["CHARMANDER"])
     check("rival: ordinary trainers are unaffected", ordinary != stage1 or evo(his) == 0)
 
+    # Oak fields the ball neither of them took: player STARTER1, rival STARTER2
+    oak = off + int(re.search(r"trainer_const PROF_OAK\s*;\s*\$([0-9A-Fa-f]+)", tc).group(1), 16)
+    cpu = Cpu(rom, bank)
+    set_seed(cpu, syms, seed)
+    cpu.ram[syms["hLoadedROMBank"][1]] = bank
+    cpu.ram[syms["wCurOpponent"][1]] = oak
+    cpu.ram[syms["wPlayerStarter"][1]] = index["CHARMANDER"]
+    cpu.ram[syms["wRivalStarter"][1]] = index["SQUIRTLE"]
+    cpu.ram[syms["wCurPartySpecies"][1]] = index["VENUSAUR"]
+    cpu.run(entry)
+    third = starters[2]
+    check("Oak: his starter slot is the third ball's final stage",
+          cpu.ram[syms["wCurPartySpecies"][1]] == evo(evo(third)),
+          f"{name_of.get(cpu.ram[syms['wCurPartySpecies'][1]])} vs {name_of.get(evo(evo(third)))}")
+
+
+def champion_moves_test(rom, syms, seed, check):
+    """The champion's starter slot keeps the moves and PP of its new species
+    through his custom moveset; his other slots still get theirs."""
+    name_of = parse_species_constants()
+    index = {v: k for k, v in name_of.items()}
+    tc = (ROOT / "constants/trainer_constants.asm").read_text()
+    off = int(re.search(r"DEF OPP_ID_OFFSET\s+EQU\s+(\d+)", tc).group(1))
+    rival3 = off + int(re.search(r"trainer_const RIVAL3\s*;\s*\$([0-9A-Fa-f]+)", tc).group(1), 16)
+    moves = syms["wEnemyMon1Moves"][1]
+    pp = syms["wEnemyMon1PP"][1]
+    count = syms["wEnemyPartyCount"][1]
+    template = primed(rom, syms, seed)
+
+    def read(state):
+        cpu = Cpu(rom, syms["ReadTrainer"][0])
+        if state is not None:
+            cpu.ram[:] = state.ram
+        cpu.ram[syms["hLoadedROMBank"][1]] = cpu.bank
+        cpu.ram[syms["wCurOpponent"][1]] = rival3
+        cpu.ram[syms["wTrainerNo"][1]] = 1  # CHARIZARD last: he took STARTER1
+        cpu.ram[syms["wRivalStarter"][1]] = index["CHARMANDER"]
+        cpu.ram[syms["wLinkState"][1]] = 0
+        before = None
+        cpu.pc = syms["ReadTrainer"][1]
+        cpu.push(0xF000)
+        while cpu.pc != 0xF000:
+            if (cpu.bank, cpu.pc) == syms["LoadTrainerMoveSet"]:
+                before = bytes(cpu.ram[moves + 5 * 44:moves + 5 * 44 + 4] +
+                               cpu.ram[pp + 5 * 44:pp + 5 * 44 + 4])
+            cpu.step()
+        n = cpu.ram[count]
+        slots = [bytes(cpu.ram[moves + 44 * i:moves + 44 * i + 4] +
+                       cpu.ram[pp + 44 * i:pp + 44 * i + 4]) for i in range(n)]
+        return list(cpu.ram[count + 1:count + 1 + n]), slots, before
+
+    vanilla_species, vanilla_slots, _ = read(None)
+    species, slots, before = read(template)
+    check("champion: his starter slot changed species",
+          vanilla_species[5] == index["CHARIZARD"] and species[5] != vanilla_species[5],
+          f"{name_of.get(species[5])}")
+    check("champion: that slot keeps its own moves and PP",
+          slots[5] == before and slots[5] != vanilla_slots[5],
+          f"{slots[5].hex()} vs {before.hex() if before else None}")
+    check("champion: the other slots keep the custom moveset",
+          slots[:5] == vanilla_slots[:5] and species[:5] == vanilla_species[:5])
+
 
 def parse_hm_flag_numbers():
     """TM/HM flag number of each field move: HMs follow the TMs, in add_hm order."""
@@ -1901,6 +1963,7 @@ def main():
     rival_chain_test(rom, syms, 0x12345678, starter_sets[0x12345678], check)
     trainer_party_test(rom, syms, "AAAA", generate(rom, syms, "AAAA")[1], check)
     trade_test(rom, syms, check)
+    champion_moves_test(rom, syms, "AAAA", check)
     player_starter_test(rom, syms, load_constants(sym_path), check)
 
     print("\nsettings screen wiring")

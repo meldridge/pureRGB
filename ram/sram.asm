@@ -40,6 +40,9 @@ sRandoWindows:: dw ; the Lo window table the current shuffle uses
 sRandoPI:: db
 sRandoPJ:: db
 sRandoPartyOrdinary:: db ; nonzero if the trainer party being read may change
+sRandoKeptSlot:: db ; the party slot whose starter changed species, or $FF
+sRandoKeptMoves:: ds NUM_MOVES ; its own moves and PP, kept through a custom moveset
+sRandoKeptPP:: ds NUM_MOVES
 
 ; still quite a bit of space left here, around 1000 bytes
 

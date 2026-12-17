@@ -99,9 +99,11 @@ ReadTrainer:
 	ld a, [hli] ; which moveset will be used
 	push af
 	call .SpecialTrainerLoop
+	callfar RandoSaveKeptMoves ; PureRGBnote: ADDED: randomizer mode
 	pop af
 	ld d, a
 	callfar LoadTrainerMoveSet
+	callfar RandoRestoreKeptMoves ; PureRGBnote: ADDED: randomizer mode
 	jr .FinishUp
 ;;;;;;;;;;
 .SpecialTrainerLoop
