@@ -980,12 +980,12 @@ def category_lookup(cpu, syms, category, species):
         cpu.run(syms["RandoRemapStaticOpponent"][1])
         return cpu.ram[syms["wCurOpponent"][1]]
     if category == "trade":
-        cpu.ram[syms["wInGameTradeGiveMonSpecies"][1]] = species
+        # a request no species maps to, so only the offer is being looked up
+        cpu.ram[syms["wInGameTradeGiveMonSpecies"][1]] = 0
         cpu.ram[syms["wInGameTradeReceiveMonSpecies"][1]] = species
         cpu.run(syms["RandoRemapTrade"][1])
-        give = cpu.ram[syms["wInGameTradeGiveMonSpecies"][1]]
-        assert give == cpu.ram[syms["wInGameTradeReceiveMonSpecies"][1]]
-        return give
+        assert cpu.ram[syms["wInGameTradeGiveMonSpecies"][1]] == 0
+        return cpu.ram[syms["wInGameTradeReceiveMonSpecies"][1]]
     if category == "trainer":
         cpu.ram[syms["wCurOpponent"][1]] = 0
         cpu.ram[syms["wCurPartySpecies"][1]] = species
@@ -1090,6 +1090,50 @@ def starter_sets_test(rom, syms, seed, starters, check):
           " > ".join(chosen))
     check("starters: same seed picks the same set",
           generate(rom, syms, seed)[2] == starters)
+
+
+def trade_test(rom, syms, check):
+    """Every in-game trade keeps its request and never offers the species it
+    asks for, across seeds."""
+    count = len(re.findall(r"^\tnpctrade ", (ROOT / "data/events/trades.asm").read_text(), re.M))
+    table = rom_offset(syms, "TradeMons")
+    trades = [(rom[table + 14 * i], rom[table + 14 * i + 1]) for i in range(count)]
+    give_addr = syms["wInGameTradeGiveMonSpecies"][1]
+    get_addr = syms["wInGameTradeReceiveMonSpecies"][1]
+    kept, moved, self_trades, fallbacks = [], 0, [], 0
+    for seed in ("TRADES", "AAAA", "B", "SWAPS"):
+        species_map = generate(rom, syms, seed)[0]
+        template = primed(rom, syms, seed)
+        for give, get in trades:
+            cpu = Cpu(rom, syms["RandoRemapTrade"][0])
+            cpu.ram[:] = template.ram
+            cpu.ram[give_addr], cpu.ram[get_addr] = give, get
+            cpu.run(syms["RandoRemapTrade"][1])
+            got_give, got = cpu.ram[give_addr], cpu.ram[get_addr]
+            if got_give != give:
+                kept.append((seed, give))
+            if got == got_give:
+                self_trades.append((seed, give))
+            want = get if species_map[get] == give else species_map[get]
+            fallbacks += species_map[get] == give
+            moved += got == want and got != get
+            if got != want:
+                kept.append((seed, give, got))
+    check("trades: the table parsed", count >= 5 and all(g and r for g, r in trades),
+          f"{count} trades")
+    check("trades: requests stay fixed and offers follow the table", not kept, f"{kept[:4]}")
+    check("trades: no trade offers the species it asks for", not self_trades,
+          f"{self_trades[:4]}")
+    check("trades: offers do change", moved > count, f"{moved} moved, {fallbacks} fell back")
+
+    # a request the offer would map onto: the trade keeps its vanilla offer
+    get = trades[0][1]
+    cpu = Cpu(rom, syms["RandoRemapTrade"][0])
+    cpu.ram[:] = template.ram
+    cpu.ram[give_addr], cpu.ram[get_addr] = species_map[get], get
+    cpu.run(syms["RandoRemapTrade"][1])
+    check("trades: an offer that would match the request stays vanilla",
+          species_map[get] != get and cpu.ram[get_addr] == get)
 
 
 def parse_trainer_parties():
@@ -1310,14 +1354,6 @@ def species_hooks_test(rom, syms, check):
     check("fishing: browser species map once and retain their levels",
           bytes(cpu.ram[count:count + 7]) == bytes((3, 10, species_map[ids["MAGIKARP"]],
                 15, species_map[ids["POLIWAG"]], 20, species_map[ids["GOLDEEN"]])))
-    cpu = fresh()
-    cpu.bank = syms["RandoRemapTrade"][0]
-    cpu.ram[syms["wInGameTradeGiveMonSpecies"][1]] = ids["ABRA"]
-    cpu.ram[syms["wInGameTradeReceiveMonSpecies"][1]] = ids["MR_MIME"]
-    cpu.run(syms["RandoRemapTrade"][1])
-    check("trade: both requested and offered species follow the wild mapping",
-          cpu.ram[syms["wInGameTradeGiveMonSpecies"][1]] == species_map[ids["ABRA"]] and
-          cpu.ram[syms["wInGameTradeReceiveMonSpecies"][1]] == species_map[ids["MR_MIME"]])
 
 
 def rom_offset(syms, name):
@@ -1848,6 +1884,7 @@ def main():
     print("\nrival starter continuity")
     rival_chain_test(rom, syms, 0x12345678, starter_sets[0x12345678], check)
     trainer_party_test(rom, syms, "AAAA", generate(rom, syms, "AAAA")[1], check)
+    trade_test(rom, syms, check)
     player_starter_test(rom, syms, load_constants(sym_path), check)
 
     print("\nsettings screen wiring")

@@ -393,19 +393,20 @@ RandoRemapGift::
 .done
 	jp RandoSramOff
 
-; Remaps both halves of an in-game trade.
+; Remaps what an in-game trade hands over. The request stays as it is, so it is
+; always something the vanilla game lets you find; the wild shuffle moves
+; species around but drops none. If the received species would come out as
+; the requested one, the trade keeps its vanilla offer instead.
 RandoRemapTrade::
 	call RandoSramOn
 	call RandoEnabled
 	jr z, .done
-	ld a, [wInGameTradeGiveMonSpecies]
-	ld e, a
-	call RandoMapTradeSpecies
-	ld a, e
-	ld [wInGameTradeGiveMonSpecies], a
 	ld a, [wInGameTradeReceiveMonSpecies]
 	ld e, a
 	call RandoMapTradeSpecies
+	ld a, [wInGameTradeGiveMonSpecies]
+	cp e
+	jr z, .done ; a trade for the same species
 	ld a, e
 	ld [wInGameTradeReceiveMonSpecies], a
 .done
