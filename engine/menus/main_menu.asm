@@ -130,6 +130,8 @@ MainMenu:
 	jp nz, .mainMenuLoop
 	jr .inputLoop
 .pressedA
+	callfar RandoContinue ; PureRGBnote: ADDED: randomizer mode
+	jp c, .mainMenuLoopResetCurrentMenuItem
 	callfar SaveFileUpdateCheck
 	jp c, .mainMenuLoopResetCurrentMenuItem
 	jr nz, .saveUpdateWarp

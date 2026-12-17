@@ -1,22 +1,105 @@
 ; PureRGBnote: ADDED: randomizer mode.
 ; New-game choices remain in WRAM until SaveGameData commits them.
 RandoNewGame::
-	xor a
-	ld hl, wRandoSeedText
-	ld b, RANDO_SEED_LENGTH + 1
-.clear
-	ld [hli], a
-	dec b
-	jr nz, .clear
+	call RandoClearSaveBytes
 	ld a, [wOptions3]
 	bit BIT_RANDOMIZER, a
 	ret z
 	call RandoSettingsMenu
+	ld a, [wRandoFlags]
+	and a
+	ret z ; every category off is an ordinary game
 	ld a, NAME_SEED_SCREEN
 	ld [wNamingScreenType], a
 	callfar DisplayNamingScreen
 	call RandoSeedFromBuffer
+	ld a, RANDO_SAVE_FORMAT
+	ld [wRandoSaveFormat], a
 	ret
+
+RandoClearSaveBytes:
+	xor a
+	ld hl, wRandoSeedText
+	ld b, wRandoSaveFormat + 1 - wRandoSeedText
+.clear
+	ld [hli], a
+	dec b
+	jr nz, .clear
+	ret
+
+; Carry if the save just loaded has randomizer bytes this build can't read:
+; an unknown format tag, an untagged prototype, or a malformed seed or flags.
+; All ten bytes zero is an ordinary game.
+RandoCheckSaveBytes:
+	ld hl, wRandoSeedText
+	ld b, wRandoSaveFormat + 1 - wRandoSeedText
+	xor a
+.anySet
+	or [hl]
+	inc hl
+	dec b
+	jr nz, .anySet
+	and a
+	ret z ; no carry
+	ld a, [wRandoSaveFormat]
+	cp RANDO_SAVE_FORMAT
+	jr nz, .foreign
+	ld a, [wRandoFlags]
+	and a
+	jr z, .foreign
+	and ~RANDO_KNOWN_FLAGS
+	jr nz, .foreign
+; one to eight printable characters, then nothing but padding
+	ld hl, wRandoSeedText
+	ld a, [hl]
+	cp '@'
+	jr z, .foreign
+	ld b, RANDO_SEED_LENGTH
+.char
+	ld a, [hli]
+	cp '@'
+	jr z, .padding
+	cp ' ' ; the first printable character
+	jr c, .foreign
+	dec b
+	jr nz, .char
+	and a
+	ret
+.padding
+	dec b
+	jr z, .done
+	ld a, [hli]
+	cp '@'
+	jr nz, .foreign
+	jr .padding
+.done
+	and a
+	ret
+.foreign
+	scf
+	ret
+
+; CONTINUE, before the save updater. A save this build can't read is refused
+; and left as it is, so the build that made it can still carry on. A randomizer
+; game reloads the current map's wild data: a save keeps the ram copies, which
+; were rolled from whatever tables were current when it was written.
+RandoContinue::
+	call RandoCheckSaveBytes
+	jr c, .refuse
+	call RandoEnabled
+	ret z ; no carry
+	callfar LoadWildData
+	and a
+	ret
+.refuse
+	ld hl, .foreignText
+	rst _PrintText
+	scf
+	ret
+
+.foreignText
+	text_far _RandoForeignSaveText
+	text_end
 
 RandoSeedFromBuffer::
 	call RandoDeriveSeed

@@ -1,5 +1,11 @@
 ; PureRGBnote: ADDED: randomizer mode.
 ; All routines here require SRAM enabled.
+
+; Stable ids for the streams drawn from one seed. Never renumber them.
+DEF RANDO_STREAM_TRAINERS EQU 1
+DEF RANDO_STREAM_WILD     EQU 2
+DEF RANDO_STREAM_STARTERS EQU 3
+
 EnsureSpeciesMap::
 	ld hl, wRandoSeedText
 	ld de, sRandoCacheKey
@@ -14,6 +20,14 @@ EnsureSpeciesMap::
 	jr nz, .compare
 	ld a, [de]
 	cp RANDO_GEN_VERSION
+	jr nz, GenerateSpeciesMap
+	inc de
+	ld a, [de]
+	cp LOW(RANDO_DATA_FINGERPRINT)
+	jr nz, GenerateSpeciesMap
+	inc de
+	ld a, [de]
+	cp HIGH(RANDO_DATA_FINGERPRINT)
 	ret z
 
 GenerateSpeciesMap:
@@ -21,13 +35,13 @@ GenerateSpeciesMap:
 ; the previous seed's key vouching for partially overwritten tables.
 	xor a
 	ld [sRandoCacheKey + RANDO_SEED_LENGTH], a
-	call RandoFoldSeed
 
-; Both tables come from the same seed. The trainer one is built first and set
-; aside, then the wild one is built in place from where the generator had got
-; to, which is what makes the two disagree. The wild windows move only the
+; Each table draws from its own stream of the seed, so changing how one is
+; built leaves the others as they were. The wild windows move only the
 ; ordinary wild species among themselves, and tools/generate_species_pool.py
 ; proves every such shuffle leaves catchable learners of each field move.
+	ld a, RANDO_STREAM_TRAINERS
+	call RandoSeedStream
 	ld hl, RandoWindowLo
 	call ShufflePool
 	call ShuffleWithinWindows
@@ -36,9 +50,14 @@ GenerateSpeciesMap:
 	ld c, RANDO_POOL_SIZE
 	call RandoCopyBytes
 
+	ld a, RANDO_STREAM_WILD
+	call RandoSeedStream
 	ld hl, RandoWildWindowLo
 	call ShufflePool
 	call ShuffleWithinWindows
+
+	ld a, RANDO_STREAM_STARTERS
+	call RandoSeedStream
 	call PickStarterSet
 
 ; Publish the key only once all tables are complete, with the version last.
@@ -46,9 +65,25 @@ GenerateSpeciesMap:
 	ld de, sRandoCacheKey
 	ld c, RANDO_SEED_LENGTH
 	call RandoCopyBytes
+	ld a, LOW(RANDO_DATA_FINGERPRINT)
+	ld [sRandoCacheKey + RANDO_SEED_LENGTH + 1], a
+	ld a, HIGH(RANDO_DATA_FINGERPRINT)
+	ld [sRandoCacheKey + RANDO_SEED_LENGTH + 2], a
 	ld a, RANDO_GEN_VERSION
-	ld [de], a
+	ld [sRandoCacheKey + RANDO_SEED_LENGTH], a
 	ret
+
+; a = stream id. Folds the seed afresh and salts it with the id.
+RandoSeedStream:
+	push af
+	call RandoFoldSeed
+	pop af
+	ld hl, sRandoRngState + 1
+	xor [hl]
+	ld [hl], a
+	call RandoStateNonzero
+	call RandoRand
+	jp RandoRand
 
 ; Fold at most eight characters; the save has no ninth terminator byte.
 RandoFoldSeed:
@@ -78,7 +113,10 @@ RandoFoldSeed:
 	dec b
 	jr nz, .foldLoop
 .foldDone
+	; fall through
+
 ; Xorshift needs a nonzero state.
+RandoStateNonzero:
 	ld hl, sRandoRngState
 	ld a, [hli]
 	or [hl]

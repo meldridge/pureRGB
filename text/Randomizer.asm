@@ -128,3 +128,13 @@ _RandoPrizeKingText::
 	para "Let's take a look"
 	line "at its moves!"
 	done
+
+_RandoForeignSaveText::
+	text "This save was made"
+	line "by a different"
+	cont "randomizer build."
+
+	para "Continue it with"
+	line "the build that"
+	cont "made it."
+	prompt

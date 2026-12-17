@@ -261,9 +261,14 @@ DEF RANDO_POKEMON EQU 0
 DEF RANDO_TRAINERS EQU 1
 DEF RANDO_STARTERS EQU 2
 DEF RANDO_NUM_SETTINGS EQU 3
+DEF RANDO_KNOWN_FLAGS EQU (1 << RANDO_NUM_SETTINGS) - 1
+
+; Tags a randomizer save in wRandoSaveFormat. A save with any other tag, or
+; with randomizer bytes but no tag, is refused rather than reinterpreted.
+DEF RANDO_SAVE_FORMAT EQU 1
 
 ; Bump whenever the species pool or generation algorithm changes. Loading a
 ; different generation version rebuilds every derived table together; seeds
 ; are reproducible only on the same game version.
-DEF RANDO_GEN_VERSION EQU 3
+DEF RANDO_GEN_VERSION EQU 4
 ASSERT RANDO_GEN_VERSION > 0 && RANDO_GEN_VERSION < 256

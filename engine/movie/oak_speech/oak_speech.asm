@@ -9,9 +9,9 @@ PrepareOakSpeech:
 	ld bc, wRandoSeedText - wPlayerName
 	xor a
 	call FillMemory
-; PureRGBnote: CHANGED: randomizer mode. Preserve the nine new-game seed/settings bytes.
-	ld hl, wRandoFlags + 1
-	ld bc, wBoxDataEnd - (wRandoFlags + 1)
+; PureRGBnote: CHANGED: randomizer mode. Preserve the ten new-game seed, settings and format bytes.
+	ld hl, wRandoSaveFormat + 1
+	ld bc, wBoxDataEnd - (wRandoSaveFormat + 1)
 	xor a
 	call FillMemory
 	ld hl, wSpriteDataStart

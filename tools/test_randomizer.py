@@ -442,7 +442,7 @@ def save_lifecycle_test(rom, syms, check):
           bytes(cpu.sram[0x2000:]) == committed)
     check("save: Oak initialization preserves new seed and settings",
           bytes(cpu.ram[seedaddr:seedaddr + 8]) == encode_seed("NEWGAME") and
-          cpu.ram[flagsaddr] == 7)
+          cpu.ram[flagsaddr] == ALL_FLAGS and cpu.ram[syms["wRandoSaveFormat"][1]] == RANDO_SAVE_FORMAT)
     cpu.call(syms, "TryLoadSaveFile")
     check("save: CONTINUE restores seed and positive flags",
           cpu.ram[syms["wSaveFileStatus"][1]] == 2 and
@@ -487,6 +487,10 @@ def parse_rando_flag_bits():
 
 
 RANDO_FLAG_BITS = parse_rando_flag_bits()
+RANDO_SAVE_FORMAT = int(re.search(r"^DEF RANDO_SAVE_FORMAT EQU (\d+)$",
+                                  (ROOT / "constants/ram_constants.asm").read_text(),
+                                  re.M).group(1))
+ALL_FLAGS = (1 << len(RANDO_FLAG_BITS)) - 1
 
 
 def parse_pool():
@@ -524,7 +528,8 @@ def set_seed(cpu, syms, seed):
     text = f"{seed:08X}" if isinstance(seed, int) else seed
     addr = syms["wRandoSeedText"][1]
     cpu.ram[addr:addr + 8] = encode_seed(text)
-    cpu.ram[syms["wRandoFlags"][1]] = 7
+    cpu.ram[syms["wRandoFlags"][1]] = ALL_FLAGS
+    cpu.ram[syms["wRandoSaveFormat"][1]] = RANDO_SAVE_FORMAT
 
 
 def cached_tables(cpu, syms):
@@ -553,14 +558,14 @@ def new_game_test(rom, syms, check):
     cpu = primed(rom, syms, "OLDWORLD")
     sram_before = bytes(cpu.ram[0xA000:0xC000])
     check("seed: eight-character text fits without overwriting flags",
-          enter(cpu, "NEWWORLD") == encode_seed("NEWWORLD") and cpu.ram[flagsaddr] == 7)
+          enter(cpu, "NEWWORLD") == encode_seed("NEWWORLD") and cpu.ram[flagsaddr] == ALL_FLAGS)
     check("new game: typed seed leaves SRAM unchanged",
           bytes(cpu.ram[0xA000:0xC000]) == sram_before)
     cpu.ram[syms["wOptions3"][1]] = 0
     sram_before = bytes(cpu.ram[0xA000:0xC000])
     cpu.run(syms["RandoNewGame"][1])
     cpu.run(syms["RandoEnabled"][1])
-    check("new game: RANDOM off clears seed and flags", cpu.a == 0 and not any(cpu.ram[seedaddr:flagsaddr + 1]))
+    check("new game: RANDOM off clears seed, flags and format", cpu.a == 0 and not any(cpu.ram[seedaddr:seedaddr + 10]))
     check("new game: RANDOM off leaves SRAM unchanged",
           bytes(cpu.ram[0xA000:0xC000]) == sram_before)
     check("seed: shorter entry is canonically padded", enter(cpu, "A") == encode_seed("A"))
@@ -596,6 +601,12 @@ def cache_key_test(rom, syms, check):
     cpu.run(entry)
     check("cache: generation version mismatch rebuilds all tables",
           cached_tables(cpu, syms) == expected and cpu.ram[key + 8] == version)
+    fingerprint = bytes(cpu.ram[key + 9:key + 11])
+    cpu.ram[table] = 0
+    cpu.ram[key + 10] ^= 0xFF
+    cpu.run(entry)
+    check("cache: data fingerprint mismatch rebuilds all tables",
+          cached_tables(cpu, syms) == expected and bytes(cpu.ram[key + 9:key + 11]) == fingerprint)
     set_seed(cpu, syms, "CACHEKEZ")
     cpu.run(entry)
     check("cache: changing the last seed character rebuilds",
@@ -615,6 +626,66 @@ def cache_key_test(rom, syms, check):
     cpu.run(entry)
     check("cache: interruption followed by old save rebuilds correctly",
           cached_tables(cpu, syms) == expected)
+
+
+def save_format_test(rom, syms, check):
+    """Which loaded saves CONTINUE accepts, and what it refreshes for them."""
+    seedaddr = syms["wRandoSeedText"][1]
+    flags = syms["wRandoFlags"][1]
+    fmt = syms["wRandoSaveFormat"][1]
+
+    def checked(setup):
+        cpu = primed(rom, syms, "SAVEFMT")
+        setup(cpu)
+        cpu.bank, entry = syms["RandoCheckSaveBytes"]
+        cpu.run(entry)
+        return cpu.flag(C)
+
+    def zero(cpu):
+        cpu.ram[seedaddr:seedaddr + 10] = bytes(10)
+
+    def prototype(cpu):
+        cpu.ram[fmt] = 0
+
+    def unknown_tag(cpu):
+        cpu.ram[fmt] = RANDO_SAVE_FORMAT + 1
+
+    def unknown_flag(cpu):
+        cpu.ram[flags] = ALL_FLAGS + 1
+
+    def no_flags(cpu):
+        cpu.ram[flags] = 0
+
+    def gap(cpu):
+        cpu.ram[seedaddr + 2] = 0x50  # '@' then a letter again
+
+    def control_char(cpu):
+        cpu.ram[seedaddr + 1] = 0x4E
+
+    def blank(cpu):
+        cpu.ram[seedaddr:seedaddr + 8] = b"\x50" * 8
+
+    check("save: ordinary save is accepted", not checked(zero))
+    check("save: tagged randomizer save is accepted", not checked(lambda cpu: None))
+    for name, setup in (("untagged prototype", prototype), ("unknown format", unknown_tag),
+                        ("unknown setting bit", unknown_flag), ("no settings", no_flags),
+                        ("seed with a gap", gap), ("seed with a control byte", control_char),
+                        ("blank seed", blank)):
+        check(f"save: {name} is refused", checked(setup))
+
+    # CONTINUE reloads the map's wild data from the current tables
+    cpu = primed(rom, syms, "SAVEFMT")
+    species_map = generate(rom, syms, "SAVEFMT")[0]
+    grassy = [m for m, pair in enumerate(rom_wild_tables(rom, syms)) if pair[0]][1]
+    cpu.ram[syms["wCurMap"][1]] = grassy
+    grass = syms["wGrassMons"][1]
+    cpu.ram[grass:grass + 20] = bytes(20)
+    cpu.bank, entry = syms["RandoContinue"]
+    cpu.ram[syms["hLoadedROMBank"][1]] = cpu.bank
+    cpu.run(entry)
+    wanted = [species_map[s] for s in rom_wild_tables(rom, syms)[grassy][0]]
+    check("save: CONTINUE refreshes the map's wild data",
+          not cpu.flag(C) and list(cpu.ram[grass + 1:grass + 20:2]) == wanted)
 
 
 def generate(rom, syms, seed):
@@ -801,7 +872,7 @@ def primed(rom, syms, seed, off_flag=None):
     set_seed(cpu, syms, seed)
     if off_flag:
         flags = [off_flag] if isinstance(off_flag, str) else off_flag
-        cpu.ram[syms["wRandoFlags"][1]] = 7 & ~sum(1 << RANDO_FLAG_BITS[f] for f in flags)
+        cpu.ram[syms["wRandoFlags"][1]] = ALL_FLAGS & ~sum(1 << RANDO_FLAG_BITS[f] for f in flags)
     cpu.run(entry)
     return cpu
 
@@ -820,7 +891,7 @@ def palette_test(rom, syms, seed, check):
         cpu = Cpu(rom, bank)
         set_seed(cpu, syms, seed)
         if off_flag:
-            cpu.ram[syms["wRandoFlags"][1]] = 7 & ~(1 << RANDO_FLAG_BITS[off_flag])
+            cpu.ram[syms["wRandoFlags"][1]] = ALL_FLAGS & ~(1 << RANDO_FLAG_BITS[off_flag])
         cpu.ram[syms["wCurMap"][1]] = cur_map
         cpu.ram[flags:flags + 3] = b"\xAB\xCD\xEF"  # must be overwritten
         cpu.run(entry)
@@ -1590,6 +1661,7 @@ def main():
     print("\nnew game gate")
     new_game_test(rom, syms, check)
     cache_key_test(rom, syms, check)
+    save_format_test(rom, syms, check)
     save_lifecycle_test(rom, syms, check)
 
     print("\nstarter sets")

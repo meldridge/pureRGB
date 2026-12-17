@@ -2460,11 +2460,12 @@ wObtainedHiddenCoinsFlags:: flag_array MAX_HIDDEN_COINS
 wWalkBikeSurfState:: db
 
 ; PureRGBnote: ADDED: randomizer mode. Inside wMainData and its checksum.
-; A zero first byte means a vanilla save.
+; All ten zero means a vanilla save; a randomizer save carries the format tag.
 wRandoSeedText:: ds RANDO_SEED_LENGTH ; '@'-padded, no trailing ninth byte
 wRandoFlags:: db
-	ds 1
+wRandoSaveFormat:: db ; RANDO_SAVE_FORMAT
 ASSERT @ - wRandoSeedText == 10
+ASSERT wRandoSeedText - wWalkBikeSurfState == 1
 
 wTownVisitedFlag:: flag_array NUM_CITY_MAPS
 
