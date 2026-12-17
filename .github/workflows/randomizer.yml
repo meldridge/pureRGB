@@ -1,0 +1,50 @@
+name: Randomizer
+
+on:
+  push:
+    branches: [ randomizer ]
+  pull_request:
+
+env:
+  rgbds_version: v1.0.4
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [ red, blue, green ]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Checkout rgbds
+        uses: actions/checkout@v7
+        with:
+          path: rgbds
+          ref: ${{ env.rgbds_version }}
+          repository: gbdev/rgbds
+
+      - name: Install rgbds
+        working-directory: rgbds
+        run: |
+          sudo apt-get update
+          sudo apt-get install -yq bison libpng-dev pkg-config
+          sudo make -j$(nproc) install
+
+      - name: Remove rgbds
+        run: |
+          rm -rf rgbds
+
+      - name: Generated data is current
+        run: |
+          python3 tools/generate_species_pool.py --check
+
+      - name: Make
+        run: |
+          make -j$(nproc) poke${{ matrix.game }}.gbc
+
+      - name: Test
+        run: |
+          python3 tools/test_randomizer.py poke${{ matrix.game }}.gbc
