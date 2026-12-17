@@ -5,4 +5,4 @@ DEF RANDO_POOL_SIZE EQU 146
 DEF RANDO_NUM_STARTER_SETS EQU 151
 ; CRC of the generated tables, part of the cache key: changed data
 ; rebuilds a save's cache even if RANDO_GEN_VERSION was not bumped
-DEF RANDO_DATA_FINGERPRINT EQU $C088
+DEF RANDO_DATA_FINGERPRINT EQU $6127

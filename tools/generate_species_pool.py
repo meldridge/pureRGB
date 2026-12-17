@@ -48,6 +48,7 @@ DEX_ORDER = ROOT / "data/pokemon/dex_order.asm"
 BASE_STATS = ROOT / "data/pokemon/base_stats.asm"
 EVOS_MOVES = ROOT / "data/pokemon/evos_moves.asm"
 TYPE_MATCHUPS = ROOT / "data/types/type_matchups.asm"
+MOVES = ROOT / "data/moves/moves.asm"
 OUT = ROOT / "data/randomizer/species_pool.asm"
 OUT_CONSTANTS = ROOT / "constants/randomizer_constants.asm"
 
@@ -60,10 +61,16 @@ EEVEELUTIONS = {"FLAREON", "VAPOREON", "JOLTEON"}
 # Transform is all it ever knows, so it cannot function as a sole starter.
 UNPLAYABLE_STARTERS = {"DITTO"}
 
-# Exempt from the cycle rule and from the legendary exclusion.
+# Oak's Lab hands starters out at this level.
+STARTER_LEVEL = 5
+
+# Every line must end at least this strong. Butterfree, the weakest final stage
+# among the starters, has 357.
+MIN_STARTER_FINAL_BST = 350
+
+# Themes, exempt from the cycle rule but not from the starter checks.
 STARTER_SET_PIECES = [
     ("Eeveelutions", ("FLAREON", "VAPOREON", "JOLTEON")),
-    ("Legendary birds", ("MOLTRES", "ARTICUNO", "ZAPDOS")),
     ("Vanilla", ("CHARMANDER", "SQUIRTLE", "BULBASAUR")),
     ("Team Rocket", ("EKANS", "KOFFING", "MEOWTH")),
     ("Fossils", ("OMANYTE", "KABUTO", "AERODACTYL")),
@@ -318,6 +325,58 @@ def parse_evolutions():
 
 
 
+def parse_moves():
+    """Move constant name -> (power, type)."""
+    moves = {}
+    for line in MOVES.read_text().splitlines():
+        m = re.match(r"^\s*move\s+(\w+)\s*,\s*\w+\s*,\s*(\d+)\s*,\s*(\w+)", line)
+        if m:
+            moves[m.group(1)] = (int(m.group(2)), m.group(3))
+    return moves
+
+
+def parse_learnsets():
+    """Flattened species name -> [(level, move)], the level-up moves.
+
+    Each record lists evolutions to a terminator, then moves to a second one.
+    Records share tails the same way parse_evolutions describes.
+    """
+    learnsets, current, past_evolutions = {}, None, False
+    for line in EVOS_MOVES.read_text().splitlines():
+        line = line.split(";")[0].strip()
+        m = re.match(r"^(\w+)EvosMoves:", line)
+        if m:
+            if current is None:
+                current, past_evolutions = [], False
+            learnsets[m.group(1).upper()] = current
+            continue
+        if current is None:
+            continue
+        if line == "db 0":
+            if past_evolutions:
+                current, past_evolutions = None, False
+            else:
+                past_evolutions = True
+            continue
+        m = re.match(r"^db\s+(\d+)\s*,\s*(\w+)$", line)
+        if past_evolutions and m:
+            current.append((int(m.group(1)), m.group(2)))
+    return learnsets
+
+
+def parse_level1_moves(stat_files):
+    """Species constant name -> the moves it starts with."""
+    moves = {}
+    for path in stat_files.values():
+        text = path.read_text()
+        dex = re.search(r"db\s+(DEX_[A-Z0-9_]+)", text)
+        m = re.search(r"^\s*db\s+([^;\n]*);\s*level 1 learnset", text, re.M)
+        if dex and m:
+            moves[dex.group(1)[len("DEX_"):]] = [
+                move.strip() for move in m.group(1).split(",") if move.strip() != "NO_MOVE"]
+    return moves
+
+
 def parse_species_types(stat_files):
     """Species constant name -> its two type constants."""
     types = {}
@@ -359,7 +418,58 @@ def make_beats(types, chart):
     return beats
 
 
-def build_starter_sets(types, evolves, legendaries, print_report):
+def make_starter_check(types, evolves, stat_files):
+    """A function giving what is wrong with a starter set, if anything.
+
+    Each member needs a damaging move by level 5. For every rotation -- the
+    player's pick against the rival's, the next one along -- each side must be
+    able to hurt the other with those moves: Pikachu with only Thundershock
+    can't touch Cubone. And each member's line must end somewhere usable.
+    """
+    moves, learnsets = parse_moves(), parse_learnsets()
+    level1 = parse_level1_moves(stat_files)
+    chart = parse_type_chart()
+    bst = {}
+    for path in stat_files.values():
+        dex = re.search(r"db\s+(DEX_[A-Z0-9_]+)", path.read_text())
+        if dex:
+            bst[dex.group(1)[len("DEX_"):]] = base_stat_total(path)
+    by_flat = {flatten(n): n for n in types}
+
+    def damaging(s):
+        known = level1.get(s, []) + [m for level, m in learnsets.get(flatten(s), [])
+                                     if level <= STARTER_LEVEL]
+        return [m for m in known if moves[m][0] > 0]
+
+    def can_hurt(attacker, defender):
+        for m in damaging(attacker):
+            product = 1.0
+            for defending in set(types[defender]):
+                product *= chart.get((moves[m][1], defending), 1.0)
+            if product > 0:
+                return True
+        return False
+
+    def final_stage(s):
+        while evolves.get(flatten(s)):
+            s = by_flat[flatten(evolves[flatten(s)])]
+        return s
+
+    def problems(triple):
+        found = [f"{s} has no damaging move by level {STARTER_LEVEL}"
+                 for s in triple if not damaging(s)]
+        for i in range(3):
+            player, rival = triple[i], triple[(i + 1) % 3]
+            found += [f"{a} can't hurt {b}" for a, b in ((player, rival), (rival, player))
+                      if damaging(a) and not can_hurt(a, b)]
+        found += [f"{s} ends as {final_stage(s)}, base stat total {bst[final_stage(s)]}"
+                  for s in triple if bst[final_stage(s)] < MIN_STARTER_FINAL_BST]
+        return found
+
+    return problems
+
+
+def build_starter_sets(types, evolves, legendaries, print_report, problems):
     """The fixed list of starter sets: hand-written ones, then type cycles.
 
     Sets are chosen so no pair of species appears in two of them, which stops
@@ -380,6 +490,8 @@ def build_starter_sets(types, evolves, legendaries, print_report):
     loses = {a: {b for b in candidates if b != a and beats(b, a)} for a in candidates}
     cycles = [(a, b, c) for a in candidates for b in sorted(loses[a])
               for c in sorted(loses[b]) if c != a and a in loses[c]]
+    unfair = sum(1 for t in cycles if problems(t))
+    cycles = [t for t in cycles if not problems(t)]
 
     used_pairs, uses, sets = set(), {}, []
 
@@ -392,6 +504,8 @@ def build_starter_sets(types, evolves, legendaries, print_report):
         sets.append((label, members))
 
     for label, members in STARTER_SET_PIECES:
+        if problems(members):
+            raise SystemExit(f"starter set {label}: {'; '.join(problems(members))}")
         take(members, label)
 
     def free(triple):
@@ -407,7 +521,7 @@ def build_starter_sets(types, evolves, legendaries, print_report):
 
     print_report(f"starter sets: {len(sets)} of {TOTAL_STARTER_SETS} "
                  f"({len(STARTER_SET_PIECES)} hand written), "
-                 f"{len(cycles)} cycles available, "
+                 f"{len(cycles)} cycles available, {unfair} failed the checks, "
                  f"{len(uses)} of {len(candidates)} species used")
     if len(sets) < TOTAL_STARTER_SETS:
         raise SystemExit("ran out of cycles that share no pair with an existing set")
@@ -656,7 +770,8 @@ def emit_rest(lines, names, NUM_INDEXES, stat_files, dex_name_of_number):
     types = parse_species_types(stat_files)
     legendaries = {n[len("DEX_"):] for n, d in dex_name_of_number.items()
                    if d in LEGENDARY_DEX}
-    starter_sets = build_starter_sets(types, evolves, legendaries, print)
+    starter_sets = build_starter_sets(types, evolves, legendaries, print,
+                                      make_starter_check(types, evolves, stat_files))
     lines += [
         "; Starter sets. The player takes one and the rival the next along, so the",
         "; order carries the matchup. All but the first few are type cycles: each",

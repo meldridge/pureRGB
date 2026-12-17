@@ -1079,8 +1079,24 @@ def starter_sets_test(rom, syms, seed, starters, check):
     # the one set whose right answer is known independently of the type chart
     check("starters: the vanilla set keeps its original order",
           ("CHARMANDER", "SQUIRTLE", "BULBASAUR") in set(sets))
-    check("starters: legendaries only in their own set",
-          all(not (legendary & set(s)) for s in generated))
+    check("starters: no legendaries", all(not (legendary & set(s)) for s in sets))
+
+    # level 5 moves, from the data: both sides of every rotation can do damage
+    from generate_species_pool import (parse_moves, parse_learnsets, parse_level1_moves,
+                                       STARTER_LEVEL)
+    moves, learnsets = parse_moves(), parse_learnsets()
+    level1 = parse_level1_moves(parse_base_stat_files())
+    chart = parse_type_chart()
+
+    def hurts(a, b):
+        known = level1[a] + [m for lv, m in learnsets[flatten(a)] if lv <= STARTER_LEVEL]
+        return any(moves[m][0] and all(chart.get((moves[m][1], t), 1.0) for t in types[b])
+                   for m in known)
+
+    stuck = [(s[i], s[(i + 1) % 3]) for s in sets for i in range(3)
+             if not hurts(s[i], s[(i + 1) % 3]) or not hurts(s[(i + 1) % 3], s[i])]
+    check("starters: in every rotation, each side can hurt the other at level 5",
+          not stuck, f"{stuck[:4]}")
 
     # and the set the rom actually chose is one of them
     name_of = parse_species_constants()
