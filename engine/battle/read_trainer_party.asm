@@ -53,6 +53,10 @@ ReadTrainer:
 	ld h, d
 	ld l, e
 .notFitnessBattle
+	ld e, [hl] ; PureRGBnote: ADDED: randomizer mode
+	push hl
+	callfar RandoBeginTrainerParty
+	pop hl
 	ld a, [hli]
 	cp $FF ; is the trainer special?
 	jr z, .SpecialTrainer ; if so, check for special moves

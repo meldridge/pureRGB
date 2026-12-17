@@ -250,6 +250,9 @@ RandoRemapPartySpecies::
 	jr z, .done
 	call RivalStarterSlot
 	jr c, .done ; his starter, already substituted
+	ld a, [sRandoPartyOrdinary]
+	and a
+	jr z, .done
 	ld a, [wCurPartySpecies]
 	ld e, a
 	call RandoMapTrainerSpecies
@@ -257,6 +260,44 @@ RandoRemapPartySpecies::
 	ld [wCurPartySpecies], a
 .done
 	jp RandoSramOff
+
+; ReadTrainer, once it has found the party, e = the party's first byte.
+; Decides whether the TRAINERS switch may change this party's species. Only
+; ordinary classes qualify: bosses keep the teams they were built with, as do
+; parties with hand-picked moves ($FD), which would keep moves the new species
+; can't learn, and fitness battles, which choose their own species.
+RandoBeginTrainerParty::
+	call RandoSramOn
+	ld a, e
+	cp $FD
+	jr z, .exempt
+	CheckEvent EVENT_IN_FITNESS_BATTLE
+	jr nz, .exempt
+	ld a, [wCurOpponent]
+	sub OPP_ID_OFFSET
+	ld hl, RandoOrdinaryTrainerClasses
+	ld de, 1
+	call IsInArray
+	ld a, 0
+	jr nc, .store
+	inc a
+	jr .store
+.exempt
+	xor a
+.store
+	ld [sRandoPartyOrdinary], a
+	jp RandoSramOff
+
+; Classes whose parties are ordinary. An allowlist, so a class added later
+; keeps its team until someone decides otherwise.
+RandoOrdinaryTrainerClasses:
+	db YOUNGSTER, BUG_CATCHER, LASS, SAILOR, JR_TRAINER_M, JR_TRAINER_F
+	db POKEMANIAC, SUPER_NERD, HIKER, BIKER, BURGLAR, ENGINEER, FISHER
+	db SWIMMER, CUE_BALL, GAMBLER, BEAUTY, PSYCHIC_TR, ROCKER, JUGGLER
+	db TAMER, BIRD_KEEPER, BLACKBELT, RIVAL1, SCIENTIST, ROCKET
+	db COOLTRAINER_M, COOLTRAINER_F, GENTLEMAN, RIVAL2, CHANNELER
+	db COOL_KID, FIREFIGHTER, RANGER, RANGER_F, ROOKIE, SOLDIER
+	db -1
 
 ; Carries the rival's starter across his battles.
 ; His parties name the species by stage -- Rival1Data holds CHARMANDER,

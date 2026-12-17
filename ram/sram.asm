@@ -39,6 +39,7 @@ sRandoJ:: db
 sRandoWindows:: dw ; the Lo window table the current shuffle uses
 sRandoPI:: db
 sRandoPJ:: db
+sRandoPartyOrdinary:: db ; nonzero if the trainer party being read may change
 
 ; still quite a bit of space left here, around 1000 bytes
 

@@ -327,6 +327,16 @@ class Cpu:
         if op == 0x2F:
             self.a ^= 0xFF; self.setf(None, True, True, None); return  # cpl
         if op in (0xF3, 0xFB): return  # di / ei
+        if op == 0x27:  # daa, for the BCD money and score routines
+            a, carry = self.a, self.flag(C)
+            if self.flag(N):
+                if carry: a -= 0x60
+                if self.flag(H): a -= 0x06
+            else:
+                if carry or a > 0x99: a += 0x60; carry = True
+                if self.flag(H) or (a & 0x0F) > 0x09: a += 0x06
+            self.a = a & 0xFF
+            self.setf(self.a == 0, None, False, carry); return
 
         raise RuntimeError(f"unimplemented opcode ${op:02X} at ${self.pc - 1:04X}")
 
@@ -535,6 +545,7 @@ def set_seed(cpu, syms, seed):
     cpu.ram[addr:addr + 8] = encode_seed(text)
     cpu.ram[syms["wRandoFlags"][1]] = ALL_FLAGS
     cpu.ram[syms["wRandoSaveFormat"][1]] = RANDO_SAVE_FORMAT
+    cpu.ram[syms["sRandoPartyOrdinary"][1]] = 1  # as ReadTrainer marks an ordinary party
 
 
 def cached_tables(cpu, syms):
@@ -1079,6 +1090,75 @@ def starter_sets_test(rom, syms, seed, starters, check):
           " > ".join(chosen))
     check("starters: same seed picks the same set",
           generate(rom, syms, seed)[2] == starters)
+
+
+def parse_trainer_parties():
+    """(class id, trainer number, first byte) for every party, in data order."""
+    text = (ROOT / "data/trainers/parties.asm").read_text()
+    labels = re.findall(r"^\tdw (\w+)$", text.split("TrainerDataPointers:")[1].split("\n\n")[0], re.M)
+    blocks = dict(re.findall(r"^(\w+Data):\n(.*?)(?=^\w+Data:|\Z)", text, re.M | re.S))
+    parties = []
+    for class_id, label in enumerate(labels, 1):
+        lines = re.findall(r"^\tdb ([^;\n]*)", blocks[label], re.M)
+        for number, line in enumerate(lines, 1):
+            parties.append((class_id, number, line.split(",")[0].strip()))
+    return parties
+
+
+def trainer_party_test(rom, syms, seed, trainer_map, check):
+    """ReadTrainer changes only ordinary parties' species, and the teams it
+    leaves alone keep their moves, bespoke ones included."""
+    tc = (ROOT / "constants/trainer_constants.asm").read_text()
+    off = int(re.search(r"DEF OPP_ID_OFFSET\s+EQU\s+(\d+)", tc).group(1))
+    class_of = {name: int(n, 16) for name, n in
+                re.findall(r"trainer_const (\w+)\s*;\s*\$([0-9A-Fa-f]+)", tc)}
+    table = rom_offset(syms, "RandoOrdinaryTrainerClasses")
+    ordinary = set(rom[table:rom.index(0xFF, table)])
+    rivals = {class_of["RIVAL1"], class_of["RIVAL2"], class_of["RIVAL3"]}
+
+    template = primed(rom, syms, seed)
+    count = syms["wEnemyPartyCount"][1]
+    moves = syms["wEnemyMon1Moves"][1]
+
+    def read(state, class_id, number):
+        cpu = Cpu(rom, syms["ReadTrainer"][0])
+        if state is not None:
+            cpu.ram[:] = state.ram
+        cpu.ram[syms["hLoadedROMBank"][1]] = cpu.bank
+        cpu.ram[syms["wCurOpponent"][1]] = off + class_id
+        cpu.ram[syms["wTrainerNo"][1]] = number
+        cpu.ram[syms["wLinkState"][1]] = 0
+        cpu.ram[syms["wLoneAttackNo"][1]] = 0
+        cpu.run(syms["ReadTrainer"][1])
+        n = cpu.ram[count]
+        species = list(cpu.ram[count + 1:count + 1 + n])
+        learned = [bytes(cpu.ram[moves + 44 * i:moves + 44 * i + 4]) for i in range(n)]
+        return species, learned
+
+    wrong_kept, wrong_changed, checked, movable = [], [], 0, 0
+    for class_id, number, first in parse_trainer_parties():
+        if class_id in rivals:
+            continue  # rival_chain_test covers his starter slot
+        exempt = class_id not in ordinary or first == "$FD"
+        if not exempt and number > 2:
+            continue  # a sample of each ordinary class keeps the run short
+        vanilla = read(None, class_id, number)
+        shuffled = read(template, class_id, number)
+        checked += 1
+        if exempt and shuffled != vanilla:
+            wrong_changed.append((class_id, number))
+        if exempt and any(trainer_map[s] != s for s in vanilla[0]):
+            movable += 1
+        if not exempt and shuffled[0] != [trainer_map[s] for s in vanilla[0]]:
+            wrong_kept.append((class_id, number))
+    check("trainers: bosses, custom movesets and other exempt parties stay vanilla",
+          not wrong_changed and movable > 10,
+          f"changed: {wrong_changed[:6]}; {movable} had species the table moves")
+    check("trainers: ordinary parties map through the trainer table",
+          not wrong_kept, f"not mapped: {wrong_kept[:6]} of {checked}")
+    erika = [(c, n) for c, n, f in parse_trainer_parties() if c == class_of["ERIKA"]]
+    check("trainers: Erika's parties, Arena ones included, are among those checked",
+          erika and class_of["ERIKA"] not in ordinary)
 
 
 def rival_chain_test(rom, syms, seed, starters, check):
@@ -1753,6 +1833,7 @@ def main():
 
     print("\nrival starter continuity")
     rival_chain_test(rom, syms, 0x12345678, starter_sets[0x12345678], check)
+    trainer_party_test(rom, syms, "AAAA", generate(rom, syms, "AAAA")[1], check)
     player_starter_test(rom, syms, load_constants(sym_path), check)
 
     print("\nsettings screen wiring")
