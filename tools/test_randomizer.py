@@ -1810,7 +1810,8 @@ def tm_text_test(rom, syms, check):
     shared line names the TM that arrived and the move it teaches."""
     src = (ROOT / "engine/randomizer/randomizer.asm").read_text()
     wrappers = re.findall(r"^\trando_tm_text (\w+),", src, re.M)
-    check("TMs: every TM explanation has a wrapper", len(wrappers) == 17,
+    # 17 explanations, Koga's and Blaine's advice, and the robbed house's two
+    check("TMs: every TM explanation has a wrapper", len(wrappers) == 21,
           f"{len(wrappers)}: {wrappers}")
     template = primed(rom, syms, "TEXTTEST")
     table = tm_table(rom, syms, "TEXTTEST")
@@ -1913,6 +1914,81 @@ def pickup_roll_test(rom, syms, check):
         check(f"items: seeded={seeded}, flags={flags:#04x} {'swaps' if on else 'keeps'}",
               (rolls != [ids["RARE_CANDY"]] * 20) if on else
               rolls == [ids["RARE_CANDY"]] * 20)
+
+
+def cerulean_robbery_test(rom, syms, check):
+    """The robbed man looks for the TM the ROCKET hands back in this game."""
+    template = primed(rom, syms, "AAAA")
+    # text_asm, then ld e with the stolen TM's index
+    stolen = TM01 + rom[rom_offset(syms, "CeruleanTrashedHouseFishingGuruText") + 2]
+    assert stolen == TM01 + 27, "the robbed man should be missing TM28"
+    returned = TM01 + tm_table(rom, syms, "AAAA")[27]
+    check("robbery: seed AAAA changes the stolen TM", returned != stolen)
+    name = "CeruleanTrashedHouseFishingGuruText"
+    for seeded, flags in TM_FLAG_CASES:
+        on = seeded and flags & TMS_BIT
+        recovered = returned if on else stolen
+        for bag, label in (([], "empty bag"), ([stolen], "TM28 bought elsewhere"),
+                           ([returned], "the returned TM"),
+                           ([0x14, returned, 0x04], "the returned TM among others")):
+            cpu = tm_state(rom, syms, template, seeded, flags)
+            at = syms["wNumBagItems"][1]
+            cpu.ram[at] = len(bag)
+            for i, item in enumerate(bag):
+                cpu.ram[at + 1 + 2 * i:at + 3 + 2 * i] = bytes((item, 1))
+            cpu.ram[at + 1 + 2 * len(bag)] = 0xFF
+            cpu.bank, entry = syms[name]
+            cpu.ram[syms["hLoadedROMBank"][1]] = cpu.bank
+            cpu.pc = entry + 1
+            for _ in range(200_000):
+                if cpu.pc == syms["PrintText"][1]:
+                    break
+                cpu.step()
+            else:
+                raise AssertionError("the robbed man did not speak")
+            has_it = recovered in bag
+            expected = "WhatsLostIsLostText" if has_it else "TheyStoleATMText"
+            check(f"robbery: {label}, seeded={seeded}, flags={flags:#04x}",
+                  cpu.get_hl() == syms[f"{name}.{expected}"][1])
+
+
+def pickup_data_test(rom, syms, check):
+    """The assembled tier table agrees with the assembled prices and key item
+    flags, and every placed item is either swappable or left alone."""
+    import generate_species_pool as gen
+    ids = gen.parse_item_ids()
+    tier_of = rom_offset(syms, "RandoItemTierOf")
+    prices = rom_offset(syms, "ItemPrices")
+    keys = rom_offset(syms, "KeyItemFlags")
+    bounds = gen.ITEM_TIER_BOUNDS
+    overrides = {ids[n]: t for n, t in gen.ITEM_TIER_OVERRIDES.items()}
+    placed = {ids[i] for i in gen.pickup_items()}
+    table_size = len(re.findall(r"^\tdb \d+", (ROOT / "data/randomizer/species_pool.asm")
+                                .read_text().split("RandoItemTierOf::")[1]
+                                .split("assert_table_length")[0], re.M))
+    wrong = []
+    for item in range(1, max(placed) + 1):
+        tier = rom[tier_of + item] if item < table_size else 0
+        is_key = rom[keys + (item - 1) // 8] >> ((item - 1) % 8) & 1
+        p = rom[prices + 3 * (item - 1):prices + 3 * item].hex()
+        price = int(p) if p.isdigit() else 0
+        if item in placed and not is_key:
+            want = overrides.get(item, 1 + sum(price >= b for b in bounds))
+        else:
+            want = 0
+        if tier != want:
+            wrong.append(f"${item:02X} tier {tier}, want {want}")
+    check("items: tiers agree with the assembled prices and key item flags", not wrong,
+          ", ".join(wrong))
+    template = primed(rom, syms, "AAAA")
+    keys_placed = sorted({i for i in placed
+                          if rom[keys + (i - 1) // 8] >> ((i - 1) % 8) & 1})
+    check("items: the placed key items include the Lift Key and Silph Scope",
+          {ids["LIFT_KEY"], ids["SILPH_SCOPE"]} <= set(keys_placed))
+    spots = [(m, s) for m in range(0, 240, 11) for s in range(1, 16, 3)]
+    for item in keys_placed:
+        check(f"items: placed key item ${item:02X} is never swapped",
+              all(roll_item(rom, syms, template, item, k) == item for k in spots))
 
 
 def pickup_hook_test(rom, syms, check):
@@ -2329,7 +2405,9 @@ def main():
 
     print("\npickups")
     pickup_roll_test(rom, syms, check)
+    pickup_data_test(rom, syms, check)
     pickup_hook_test(rom, syms, check)
+    cerulean_robbery_test(rom, syms, check)
 
     fixed = sum(1 for s in pool if maps[0x12345678][s] == s)
     print(f"\n  (seed $12345678 leaves {fixed}/{len(pool)} species unchanged)")

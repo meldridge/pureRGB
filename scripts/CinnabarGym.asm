@@ -216,7 +216,7 @@ CinnabarGymBlaineText:
 	text_far_end _CinnabarGymBlaineReceivedVolcanoBadgeText
 
 .PostBattleAdviceText:
-	text_far_end _CinnabarGymBlainePostBattleAdviceText
+	text_far_end RandoBlaineAdviceText ; PureRGBnote: CHANGED: randomizer mode
 
 .moltresText
 	text_far_end _CinnabarGymBlaineMoltres

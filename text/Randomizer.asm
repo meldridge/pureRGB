@@ -155,6 +155,56 @@ _RandoTmContainsMidText::
 	text "!@"
 	text_end
 
+; The robbed house in CERULEAN, and the gym leaders' advice afterwards, when
+; the TM in question changed: as above, TM name and move in the buffers.
+_RandoCeruleanTheyStoleText::
+	text "Those miserable"
+	line "<ROCKET>s!"
+
+	para "Look what they"
+	line "did here!"
+
+	para "They stole my"
+	line "@"
+	text_ram_stringbuffer
+	text "!"
+
+	para "That cost me a"
+	line "bundle, it did!"
+	done
+
+_RandoCeruleanLostIsLostText::
+	text "I figure what's"
+	line "lost is lost!"
+
+	para "I'll just have to"
+	line "do without @"
+	text_ram_stringbuffer
+	text "!"
+	done
+
+_RandoKogaAdviceText::
+	text "@"
+	text_ram_namebuffer
+	text " is"
+	line "yours now!"
+
+	para "A ninja makes use"
+	line "of every tool he"
+	cont "is given!"
+	done
+
+_RandoBlaineAdviceText::
+	text "@"
+	text_ram_namebuffer
+	text " is"
+	line "yours now!"
+
+	para "Use it with the"
+	line "fire of a true"
+	cont "trainer!"
+	done
+
 ; Brock's explanation keeps what he says about TMs in general.
 _RandoBrockTmText::
 	text_start

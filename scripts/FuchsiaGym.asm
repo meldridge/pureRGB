@@ -125,7 +125,7 @@ FuchsiaGymKogaText:
 	text_far_end _FuchsiaGymKogaReceivedSoulBadgeText
 
 .PostBattleAdviceText:
-	text_far_end _FuchsiaGymKogaPostBattleAdviceText
+	text_far_end RandoKogaAdviceText ; PureRGBnote: CHANGED: randomizer mode
 
 FuchsiaGymKogaSoulBadgeInfoText:
 	text_far_end _FuchsiaGymKogaSoulBadgeInfoText

@@ -222,9 +222,9 @@ RandoRollItem:
 	ld e, [hl]
 	jp RandoSramOff
 
-; Builds sRandoTms: a permutation rather than independent draws, so no two
-; sources hand over the same TM. Fisher-Yates downwards, so every arrangement
-; is equally likely.
+; Builds sRandoTms: a permutation of the TMs rather than independent draws, so
+; two different TMs never become the same one. Sources that held the same TM
+; still match. Fisher-Yates downwards, so every arrangement is equally likely.
 ShuffleTms:
 	ld hl, sRandoTms
 	xor a

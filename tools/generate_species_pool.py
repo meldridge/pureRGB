@@ -791,6 +791,8 @@ ITEM_PRICES = ROOT / "data/items/prices.asm"
 KEY_ITEMS = ROOT / "data/items/key_items.asm"
 GROUND_ITEMS = ROOT / "data/maps/items/item_location_assignments.asm"
 HIDDEN_ITEMS = ROOT / "data/maps/items/hidden_item_location_assignments.asm"
+MAP_OBJECTS = ROOT / "data/maps/objects"
+HIDDEN_EVENTS = ROOT / "data/events/hidden_events.asm"
 # Upper price bounds of the cheaper tiers; the last tier takes the rest.
 ITEM_TIER_BOUNDS = (1000, 4000)
 # Items without a shop price, given a tier by hand: HYPER_BALL ranks with the
@@ -804,12 +806,29 @@ def parse_item_ids():
 
 
 def pickup_items():
-    """What every ground ball and hidden spot holds, one entry per spot. TMs
-    live in their own file, so they are already absent."""
-    field = GROUND_ITEMS.read_text().split(";;;;; Field Items")[1]
-    ground = re.findall(r"^DEF ITEM_\w+\s+EQU\s+(\w+)", field, re.M)
-    hidden = re.findall(r"^DEF HIDDEN_ITEM_\w+\s+EQU\s+(\w+)",
-                        HIDDEN_ITEMS.read_text(), re.M)
+    """What every item ball and hidden spot holds, one entry per spot, read
+    from where the maps place them. TMs are left out: the TM shuffle has them."""
+    ids = parse_item_ids()
+    named = dict(re.findall(r"^DEF ((?:HIDDEN_)?ITEM_\w+)\s+EQU\s+(\w+)",
+                            GROUND_ITEMS.read_text() + HIDDEN_ITEMS.read_text(), re.M))
+
+    def item_of(arg):
+        item = named.get(arg, arg)
+        return item if item in ids else None
+
+    ground = []
+    for path in sorted(MAP_OBJECTS.glob("*.asm")):
+        for line in path.read_text().splitlines():
+            line = line.split(";")[0]
+            if line.strip().startswith("object_event") and "SPRITE_POKE_BALL" in line:
+                item = item_of(line.split(",")[-1].strip())
+                if item:
+                    ground.append(item)
+    # VolcanoHiddenItemInit hands over to HiddenItems as well
+    hidden = [item_of(arg) for arg in re.findall(
+        r"^\s*hidden_event\s+\d+,\s*\d+,\s*(?:HiddenItems\d?|VolcanoHiddenItemInit),\s*(\w+)",
+        HIDDEN_EVENTS.read_text(), re.M)]
+    assert None not in hidden, "a hidden item names no known item"
     return ground + hidden
 
 

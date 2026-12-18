@@ -9,7 +9,14 @@ CeruleanTrashedHouse_TextPointers:
 
 CeruleanTrashedHouseFishingGuruText:
 	text_asm
-	ld b, TM_CERULEAN_ROCKET_TM_THIEF
+;;;;;;;;;; PureRGBnote: CHANGED: randomizer mode. Look for the TM the ROCKET
+; hands back in this game, which may not be the one he stole.
+	ld e, TM_CERULEAN_ROCKET_TM_THIEF - TM01
+	callfar RandoRemapTm
+	ld a, e
+	add TM01
+	ld b, a
+;;;;;;;;;;
 	predef GetQuantityOfItemInBag
 	and b
 	ld hl, .TheyStoleATMText
@@ -20,7 +27,7 @@ CeruleanTrashedHouseFishingGuruText:
 	rst TextScriptEnd
 
 .TheyStoleATMText:
-	text_far_end _CeruleanTrashedHouseFishingGuruTheyStoleATMText
+	text_far_end RandoCeruleanTheyStoleText ; PureRGBnote: CHANGED: randomizer mode
 
 .WhatsLostIsLostText:
-	text_far_end _CeruleanTrashedHouseFishingGuruWhatsLostIsLostText
+	text_far_end RandoCeruleanLostIsLostText ; PureRGBnote: CHANGED: randomizer mode
