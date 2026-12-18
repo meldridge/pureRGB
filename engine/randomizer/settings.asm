@@ -249,9 +249,14 @@ RandoDrawSettings:
 	hlcoord 0, 0
 	lb bc, RANDO_CONFIRM_ARROW_Y + 1, 18
 	call TextBoxBorder
+	ld hl, hUILayoutFlags
+	set BIT_SINGLE_SPACED_LINES, [hl]
 	hlcoord 1, 1
 	ld de, RandoSettingsText
-	jp PlaceString
+	call PlaceString
+	ld hl, hUILayoutFlags
+	res BIT_SINGLE_SPACED_LINES, [hl]
+	ret
 
 ; d = the flags, wCurrentMenuItem = the row the cursor is on. Only the arrows
 ; are touched: redrawing the whole screen for each keypress makes it flicker,
@@ -320,19 +325,25 @@ RandoSettingSlot:
 ; On and off cursor positions for each category row, in pairs, in bit order.
 RandoSettingCursors:
 FOR n, RANDO_NUM_SETTINGS
-	dwcoord 11, 3 + 2 * n
-	dwcoord 15, 3 + 2 * n
+	dwcoord 11, 3 + n
+	dwcoord 15, 3 + n
 ENDR
 
-; next moves two rows: settings from row 3, in bit order, then confirmation.
+; Drawn single spaced, so next moves one row: the title, a gap, the settings
+; from row 3 in bit order, another gap, then confirmation.
 RandoSettingsText:
 	db   "  RANDOMIZER"
+	next " "
 	next " WILD      ON  OFF"
 	next " STATIC    ON  OFF"
 	next " GIFTS     ON  OFF"
 	next " TRADES    ON  OFF"
 	next " TRAINERS  ON  OFF"
 	next " STARTERS  ON  OFF"
+	next " TMS       ON  OFF"
+	next " ITEMS     ON  OFF"
+	next " "
 	next " START@"
 ASSERT RANDO_WILD == 0 && RANDO_STATICS == 1 && RANDO_GIFTS == 2 \
-	&& RANDO_TRADES == 3 && RANDO_TRAINERS == 4 && RANDO_STARTERS == 5
+	&& RANDO_TRADES == 3 && RANDO_TRAINERS == 4 && RANDO_STARTERS == 5 \
+	&& RANDO_TMS == 6 && RANDO_ITEMS == 7

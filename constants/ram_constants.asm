@@ -257,18 +257,22 @@ DEF PALETTES_YELLOW2    EQU  %01000011
 DEF LCDC_DEFAULT EQU LCDC_ON | LCDC_WIN_9C00 | LCDC_WIN_ON | LCDC_BLOCK21 | LCDC_BG_9800 | LCDC_OBJ_8 | LCDC_OBJ_ON | LCDC_BG_ON
 
 ; PureRGBnote: ADDED: randomizer mode. Positive category bits in wRandoFlags,
-; in settings screen order. The byte has room for two more categories.
+; in settings screen order. Saves from before a category existed have its bit
+; clear, so they load with it off. The byte is full: another category needs a
+; second flags byte and a new RANDO_SAVE_FORMAT.
 DEF RANDO_WILD EQU 0     ; grass, water and rod encounters
 DEF RANDO_STATICS EQU 1  ; Pokemon placed on maps
 DEF RANDO_GIFTS EQU 2    ; gifts and Game Corner prizes
 DEF RANDO_TRADES EQU 3
 DEF RANDO_TRAINERS EQU 4
 DEF RANDO_STARTERS EQU 5
-DEF RANDO_NUM_SETTINGS EQU 6
+DEF RANDO_TMS EQU 6      ; which TM a gift, ball or hidden spot hands over
+DEF RANDO_ITEMS EQU 7    ; what ground and hidden items hold
+DEF RANDO_NUM_SETTINGS EQU 8
 DEF RANDO_KNOWN_FLAGS EQU (1 << RANDO_NUM_SETTINGS) - 1
-; The settings screen: a row per category from row 3, then START.
+; The settings screen: a row per category from row 3, then START after a gap.
 DEF RANDO_CONFIRM_ROW EQU RANDO_NUM_SETTINGS
-DEF RANDO_CONFIRM_ARROW_Y EQU 3 + 2 * RANDO_NUM_SETTINGS
+DEF RANDO_CONFIRM_ARROW_Y EQU 4 + RANDO_NUM_SETTINGS
 
 ; Tags a randomizer save in wRandoSaveFormat. A save with any other tag, or
 ; with randomizer bytes but no tag, is refused rather than reinterpreted.

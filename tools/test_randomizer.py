@@ -8,6 +8,7 @@ restatement of the algorithm -- register handling bugs in the shuffle show up.
 Usage: tools/test_randomizer.py [rom.gbc]
 """
 
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -553,7 +554,7 @@ def parse_rando_flag_bits():
     """Bit position of each setting within wRandoFlags, from its DEF."""
     text = (ROOT / "constants/ram_constants.asm").read_text()
     return {name: int(bit)
-            for name, bit in re.findall(r"^DEF (RANDO_(?:WILD|STATICS|GIFTS|TRADES|TRAINERS|STARTERS)) EQU (\d+)", text, re.M)}
+            for name, bit in re.findall(r"^DEF (RANDO_(?:WILD|STATICS|GIFTS|TRADES|TRAINERS|STARTERS|TMS|ITEMS)) EQU (\d+)", text, re.M)}
 
 
 RANDO_FLAG_BITS = parse_rando_flag_bits()
@@ -561,6 +562,7 @@ RANDO_SAVE_FORMAT = int(re.search(r"^DEF RANDO_SAVE_FORMAT EQU (\d+)$",
                                   (ROOT / "constants/ram_constants.asm").read_text(),
                                   re.M).group(1))
 ALL_FLAGS = (1 << len(RANDO_FLAG_BITS)) - 1
+R1_FLAGS = 0b00111111  # 2.7.8-R1 had six settings; its saves have the rest clear
 GIFT_BIT = 1 << RANDO_FLAG_BITS["RANDO_GIFTS"]
 # (seeded, flags) for a gift's dialogue: plain game, all off, all but gifts,
 # gifts alone, all on
@@ -614,6 +616,21 @@ def cached_tables(cpu, syms):
                     for name, n in (("sRandoShuffle", size),
                                     ("sRandoShuffleTrainer", size),
                                     ("sRandoStarters", 3)))
+
+
+# What the 2.7.8-R1 release generated for these seeds: the first 16 hex digits
+# of the sha256 of cached_tables. The same for Red, Blue and Green.
+R1_TABLE_DIGESTS = {"A": "20a43f22748d31d3", "AAAA": "551a152019d67859",
+                    "SAVEDKEY": "a938c362fac46a0c", 0x12345678: "9dc01c4b0966a1ac"}
+
+
+def r1_replay_test(rom, syms, check):
+    """An R1 run continued on a later build keeps its species, trainers and
+    starters: new categories draw from their own streams."""
+    for seed, digest in R1_TABLE_DIGESTS.items():
+        tables = bytes(cached_tables(primed(rom, syms, seed), syms))
+        check(f"R1 replay: seed {seed} builds R1's species tables",
+              hashlib.sha256(tables).hexdigest()[:16] == digest)
 
 
 def new_game_test(rom, syms, check):
@@ -726,8 +743,8 @@ def save_format_test(rom, syms, check):
     def unknown_tag(cpu):
         cpu.ram[fmt] = RANDO_SAVE_FORMAT + 1
 
-    def unknown_flag(cpu):
-        cpu.ram[flags] = ALL_FLAGS + 1
+    def r1_save(cpu):
+        cpu.ram[flags] = R1_FLAGS
 
     def no_flags(cpu):
         cpu.ram[flags] = 0
@@ -743,8 +760,9 @@ def save_format_test(rom, syms, check):
 
     check("save: ordinary save is accepted", not checked(zero))
     check("save: tagged randomizer save is accepted", not checked(lambda cpu: None))
+    check("save: an R1 save, without the later settings, is accepted", not checked(r1_save))
     for name, setup in (("untagged seed", untagged), ("unknown format", unknown_tag),
-                        ("unknown setting bit", unknown_flag), ("no settings", no_flags),
+                        ("no settings", no_flags),
                         ("seed with a gap", gap), ("seed with a control byte", control_char),
                         ("blank seed", blank)):
         check(f"save: {name} is refused", checked(setup))
@@ -1694,13 +1712,14 @@ def presentation_test(rom, syms, check):
 def settings_runtime_test(rom, syms, check):
     cpu = Cpu(rom, syms["RandoSettingArrowCoord"][0])
     tilemap = syms["wTileMap"][1]
-    for mask in (0, ALL_FLAGS, 0b010101, 0b101010, 0b000111, 0b111000):
+    table = rom_offset(syms, "RandoSettingCursors")
+    for mask in (0, ALL_FLAGS, 0b01010101, 0b10101010, 0b00001111, 0b11110000):
         for row in range(len(RANDO_FLAG_BITS)):
             cpu.d, cpu.e = mask, row
             cpu.run(syms["RandoSettingArrowCoord"][1])
-            column = 11 if mask & (1 << row) else 15
-            check(f"settings: flags {mask:06b}, row {row} arrow matches positive bit",
-                  cpu.get_hl() == tilemap + (3 + row * 2) * 20 + column)
+            pair = table + 4 * row + (0 if mask & (1 << row) else 2)
+            check(f"settings: flags {mask:08b}, row {row} arrow matches positive bit",
+                  cpu.get_hl() == int.from_bytes(rom[pair:pair + 2], "little"))
     cpu.bank = syms["DisplayNamingScreenWrap.checkSeedLength"][0]
     cpu.ram[syms["wNamingScreenNameLength"][1]] = 8
     buf = syms["wStringBuffer"][1]
@@ -1744,7 +1763,10 @@ def settings_input_test(rom, syms, check):
     check("settings input: toggling twice turns a row back on",
           choose([DOWN, RIGHT, LEFT, START]) == ALL_FLAGS)
     check("settings input: A on START confirms, and the cursor stops there",
-          choose([DOWN] * 8 + [A]) == ALL_FLAGS)
+          choose([DOWN] * (len(RANDO_FLAG_BITS) + 2) + [A]) == ALL_FLAGS)
+    check("settings input: the last row turns ITEMS off",
+          choose([DOWN] * (len(RANDO_FLAG_BITS) - 1) + [RIGHT, START])
+          == ALL_FLAGS & ~bit["RANDO_ITEMS"])
     check("settings input: A on a category row does nothing",
           choose([A, START]) == ALL_FLAGS)
 
@@ -1755,8 +1777,9 @@ def settings_screen_test(rom, syms, check):
     The screen draws ON and OFF from a text block and places arrows using
     a coordinate table, read here from the ROM. Text is placed at
     hlcoord 1, 1, so a character at string index i sits at screen x = 1 + i, and
-    the cursor goes one column to its left -- at x = i. <NEXT> moves two rows,
-    not one, so line n of the block lands at y = 1 + 2n.
+    the cursor goes one column to its left -- at x = i. Each line's row is read
+    back from the screen the game itself draws, so the line spacing is tested
+    rather than assumed.
     """
     src = (ROOT / "engine/randomizer/settings.asm").read_text()
 
@@ -1778,6 +1801,26 @@ def settings_screen_test(rom, syms, check):
              for i in range(2 * n)]
     cursors = [(w % 20, w // 20) for w in words]
 
+    # the labels as the game draws them; frame waits return at once
+    cpu = Cpu(rom, syms["RandoDrawSettings"][0])
+    frame = {syms["_DelayFrame"][1], syms["DelayFrame"][1]}
+    cpu.pc = syms["RandoDrawSettings"][1]
+    cpu.push(0xF000)
+    for _ in range(500_000):
+        if cpu.pc == 0xF000:
+            break
+        if cpu.pc in frame:
+            cpu.pc = cpu.pop()
+        else:
+            cpu.step()
+    drawn = bytes(cpu.ram[tilemap:tilemap + 360])
+
+    def drawn_y(text):
+        encoded = bytes(0x7F if c == " " else 0x80 + ord(c) - ord("A") for c in text)
+        ys = [y for y in range(18)
+              if drawn[y * 20 + 1:y * 20 + 1 + len(encoded)] == encoded]
+        return ys[0] if len(ys) == 1 else None
+
     # where the drawing code puts the confirm arrow
     cpu = Cpu(rom, syms["RandoDrawArrows"][0])
     cpu.ram[syms["wCurrentMenuItem"][1]] = n
@@ -1795,7 +1838,7 @@ def settings_screen_test(rom, syms, check):
         return
 
     for row, (line, text) in enumerate(rows):
-        y = 1 + 2 * line  # placed at hlcoord 1, 1, and <NEXT> is two rows
+        y = drawn_y(text)
         want = [(toggle(text, "ON"), y), (toggle(text, "OFF"), y)]
         got = cursors[row * 2:row * 2 + 2]
         label = text.strip().split(" ")[0]
@@ -1805,10 +1848,14 @@ def settings_screen_test(rom, syms, check):
         check(f"settings screen: {label} has a gap before the arrow and fits the border",
               got[0][0] > label_end and 1 + len(text) <= 19)
 
-    start_line = next(i for i, t in enumerate(lines) if t.strip() == "START")
+    start_y = drawn_y(" START ")  # the space keeps STARTERS from matching
     check("settings screen: the confirm arrow is on the START row",
-          confirm_y == 1 + 2 * start_line,
-          f"arrow y is {confirm_y}, START is at y {1 + 2 * start_line}")
+          start_y is not None and confirm_y == start_y,
+          f"arrow y is {confirm_y}, START is at y {start_y}")
+    corners = [y for y in range(18) if drawn[y * 20] == 0x7D]  # └
+    check("settings screen: the border closes below START, on screen",
+          start_y is not None and len(corners) == 1 and corners[0] > start_y,
+          f"bottom corner rows {corners}, START at y {start_y}")
 
 
 def player_starter_test(rom, syms, consts, check):
@@ -1995,6 +2042,7 @@ def main():
     new_game_test(rom, syms, check)
     cache_key_test(rom, syms, check)
     save_format_test(rom, syms, check)
+    r1_replay_test(rom, syms, check)
     save_lifecycle_test(rom, syms, check)
     option_guard_test(rom, syms, check)
     options_default_test(rom, syms, check)
