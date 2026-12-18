@@ -191,7 +191,7 @@ RandoShowSeed::
 	ret
 
 .seedLabel
-	db " SEED@"
+	db " SEED @" ; as wide as " START", which it covers
 
 ; e = nonzero if the starters were shuffled in this game. Oak's line names a
 ; species and its type, which only stops being true once they move.
