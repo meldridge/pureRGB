@@ -836,3 +836,23 @@ ENDM
 	rando_gift_text RandoHitmonchanOfferText, HITMONCHAN, _FightingDojoHitmonchanPokeBallText, _RandoDojoOfferText
 	rando_gift_text RandoLaprasDescriptionText, LAPRAS, _SilphCo7FSilphWorkerM1LaprasDescriptionText, _RandoLaprasDescriptionText
 	rando_gift_text RandoLaprasAlreadyText, LAPRAS, _LaprasGuySilphCoAlreadyText, _RandoLaprasAlreadyText
+
+; The Magikarp salesman, seeing a Gyarados later on. He can only claim credit
+; for it if he sold a Magikarp. No name lookup, unlike the texts above: the
+; learnset script that prints this keeps using the name buffer afterwards.
+RandoMagikarpGladText::
+	text_asm
+	ld e, MAGIKARP
+	call ApplyRandoGiftSpecies
+	ld a, e
+	cp MAGIKARP
+	ld hl, .original
+	jr z, .print
+	ld hl, .randomized
+.print
+	rst _PrintText
+	rst TextScriptEnd
+.original
+	text_far_end _MtMoonPokecenterMagikarpSalesmanArentYouGladText
+.randomized
+	text_far_end _RandoMagikarpGladText

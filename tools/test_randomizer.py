@@ -1692,7 +1692,10 @@ def presentation_test(rom, syms, check):
     names = rom_offset(syms, "MonsterNames")
     name_buf = syms["wNameBuffer"][1]
     check("text: every gift wrapper found", len(wrappers) == 5, f"{wrappers}")
-    for name, species in wrappers:
+    # (label, vanilla gift, whether the randomized line names the new species)
+    selectors = [(name, species, True) for name, species in wrappers]
+    selectors.append(("RandoMagikarpGladText", "MAGIKARP", False))
+    for name, species, names_it in selectors:
         vanilla = index_of[species]
         moved = species_map[vanilla]
         for seed, flags in GIFT_FLAG_CASES:
@@ -1712,7 +1715,7 @@ def presentation_test(rom, syms, check):
                 raise AssertionError(f"{name} did not select a text")
             randomized = seed and flags & GIFT_BIT and moved != vanilla
             selected = "randomized" if randomized else "original"
-            named = (not randomized or
+            named = (not randomized or not names_it or
                      bytes(cpu.ram[name_buf:name_buf + 10]).rstrip(b"\x50")
                      == rom[names + (moved - 1) * 10:names + moved * 10].rstrip(b"\x50"))
             check(f"text: {name}, seed={seed}, flags={flags} uses {selected}",

@@ -52,6 +52,15 @@ _RandoMagikarpOfferText::
 	cont "What do you say?"
 	done
 
+_RandoMagikarpGladText::
+	text "WHAT?"
+	para "Is that a"
+	line "GYARADOS?!"
+	para "I've heard many"
+	line "legends about"
+	cont "that #MON!"
+	prompt
+
 _RandoDojoOfferText::
 	text "You want the"
 	line "@"

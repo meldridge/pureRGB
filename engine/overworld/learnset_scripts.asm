@@ -267,7 +267,7 @@ MtMoonB2fRocket4AfterBattleLearnsetText::
 	text_far_end _LearnsetKnowEverythingAbout
 
 MtMoonPokecenterMagikarpSalesmanArentYouGladText::
-	text_far_end _MtMoonPokecenterMagikarpSalesmanArentYouGladText
+	text_far_end RandoMagikarpGladText ; PureRGBnote: CHANGED: randomizer mode
 
 Route3CooltrainerF3AfterBattleText2::
 	text_far _Route3CooltrainerF3AfterBattleText2
