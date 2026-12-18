@@ -11,10 +11,13 @@
 #   Pokemon Blue Raw.gbc
 #   Pokemon Green Raw.gbc
 #
-# Output: releases/<version>/Pokemon_PureRed_v<version>.bps
-#         releases/<version>/Pokemon_PureBlue_v<version>.bps
-#         releases/<version>/Pokemon_PureGreen_v<version>.bps
-#         releases/<version>/pure_rgb_readme.txt
+# Output: releases/<version>/Pokemon_PureRed_Randomizer_v<version>.bps
+#         releases/<version>/Pokemon_PureBlue_Randomizer_v<version>.bps
+#         releases/<version>/Pokemon_PureGreen_Randomizer_v<version>.bps
+#         releases/<version>/randomizer_readme.txt
+#
+# For upstream's names and readme:
+#   PATCH_SUFFIX= README_SRC=tools/pure_rgb_readme.txt tools/build_release.sh
 #
 # Usage:
 #   tools/build_release.sh
@@ -27,7 +30,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PARENT="$(dirname "$ROOT")"
 FLIPS="${FLIPS:-flips}"
-README_SRC="$ROOT/tools/pure_rgb_readme.txt"
+README_SRC="${README_SRC:-$ROOT/tools/randomizer_readme.txt}"
+PATCH_SUFFIX="${PATCH_SUFFIX-_Randomizer}"
 
 RED_BASE="$PARENT/Pokemon Red Raw.gbc"
 BLUE_BASE="$PARENT/Pokemon Blue Raw.gbc"
@@ -79,13 +83,13 @@ for rom in pokered.gbc pokeblue.gbc pokegreen.gbc; do
 done
 
 mkdir -p "$RELEASE_DIR"
-cp "$README_SRC" "$RELEASE_DIR/pure_rgb_readme.txt"
+cp "$README_SRC" "$RELEASE_DIR/$(basename "$README_SRC")"
 
 create_patch() {
 	local name="$1"
 	local base="$2"
 	local built="$3"
-	local patch="$RELEASE_DIR/Pokemon_${name}_v${VERSION}.bps"
+	local patch="$RELEASE_DIR/Pokemon_${name}${PATCH_SUFFIX}_v${VERSION}.bps"
 
 	echo "Creating $patch"
 	"$FLIPS" --create "$base" "$built" "$patch"
