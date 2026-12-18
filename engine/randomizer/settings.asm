@@ -31,7 +31,7 @@ RandoClearSaveBytes:
 ; an unknown format tag, an untagged prototype, or a malformed seed or flags.
 ; All ten bytes zero is an ordinary game, unless the first prototype's magic is
 ; in SRAM bank 0: that build kept its seed there and nothing in the main data.
-RandoCheckSaveBytes:
+RandoCheckSaveBytes::
 	ld hl, wRandoSeedText
 	ld b, wRandoSaveFormat + 1 - wRandoSeedText
 	xor a
@@ -80,13 +80,12 @@ RandoCheckSaveBytes:
 	scf
 	ret
 
-; The first prototype marked a randomizer game with "RAND" and a nonzero
-; four byte seed where sRandoCacheKey is now. A cache key starts with seed
-; text, which is never below ' ', so it can't be mistaken for the magic.
-; Carry if SRAM bank 0 holds a prototype game's magic and seed.
+; The first prototype and randomizer-mode marked a randomizer game with "RAND"
+; and a nonzero four byte seed at sRandoLegacyMagic, and nothing in the main
+; data. Carry if SRAM bank 0 holds that magic and seed.
 RandoHasPrototypeMagic:
 	call RandoSramOn
-	ld hl, sRandoCacheKey
+	ld hl, sRandoLegacyMagic
 	ld de, .magic
 	ld b, 4
 .compare
@@ -115,15 +114,16 @@ RandoHasPrototypeMagic:
 .magic
 	db $52, $41, $4E, $44 ; "RAND" in ascii, as the prototype wrote it
 
-; Saving in this build makes the save this build's, so a prototype's magic
-; left in SRAM must not get it refused later. Clearing the first byte also
-; drops the cache, which rebuilds on first use.
+; SaveGameData, once the save is written. It is now this build's, so a
+; prototype's magic left in SRAM must not get it refused later. The title
+; screen's OPTION skips saving over a refused save, so only an in-game save the
+; player chose, which replaces the old game, gets here with the magic present.
 RandoForgetPrototype::
 	call RandoHasPrototypeMagic
 	ret nc
 	call RandoSramOn
 	xor a
-	ld [sRandoCacheKey], a
+	ld [sRandoLegacyMagic], a
 	jp RandoSramOff
 
 ; CONTINUE, before the save updater. A save this build can't read is refused

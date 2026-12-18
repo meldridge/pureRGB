@@ -101,6 +101,8 @@ MainMenu:
 	ld [wOptionsCancelCursorX], a
 	ld [wTopMenuItemY], a
 	callfar DisplayOptionMenu
+	callfar RandoCheckSaveBytes ; PureRGBnote: ADDED: randomizer mode. Leave a save this build refuses untouched.
+	jr c, .doneSavingOptions
 	callfar CheckForPlayerNameInSRAM
 	jr nc, .partialOptionsSave
 	; if player has created save data, we will save all data (prevents checksum issues)
