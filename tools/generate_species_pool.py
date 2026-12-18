@@ -670,6 +670,7 @@ def main():
 
     lines, starter_sets = emit_rest(lines, names, NUM_INDEXES, stat_files,
                                     dex_name_of_number)
+    lines = emit_item_tiers(lines)
     return write_outputs(args, lines, pool, starter_sets)
 
 
@@ -783,6 +784,85 @@ def emit_rest(lines, names, NUM_INDEXES, stat_files, dex_name_of_number):
         lines.append(f"\tdb {', '.join(members)} ; {label}")
     lines += ["\tassert_table_length RANDO_NUM_STARTER_SETS", ""]
     return lines, starter_sets
+
+
+ITEM_CONSTANTS = ROOT / "constants/item_constants.asm"
+ITEM_PRICES = ROOT / "data/items/prices.asm"
+KEY_ITEMS = ROOT / "data/items/key_items.asm"
+GROUND_ITEMS = ROOT / "data/maps/items/item_location_assignments.asm"
+HIDDEN_ITEMS = ROOT / "data/maps/items/hidden_item_location_assignments.asm"
+# Upper price bounds of the cheaper tiers; the last tier takes the rest.
+ITEM_TIER_BOUNDS = (1000, 4000)
+# Items without a shop price, given a tier by hand: HYPER_BALL ranks with the
+# mid-priced items, between GREAT_BALL and ULTRA_BALL.
+ITEM_TIER_OVERRIDES = {"HYPER_BALL": 2}
+
+
+def parse_item_ids():
+    return {name: int(num, 16) for name, num in re.findall(
+        r"^\s*const (\w+)\s*;\s*\$([0-9A-F]{2})", ITEM_CONSTANTS.read_text(), re.M)}
+
+
+def pickup_items():
+    """What every ground ball and hidden spot holds, one entry per spot. TMs
+    live in their own file, so they are already absent."""
+    field = GROUND_ITEMS.read_text().split(";;;;; Field Items")[1]
+    ground = re.findall(r"^DEF ITEM_\w+\s+EQU\s+(\w+)", field, re.M)
+    hidden = re.findall(r"^DEF HIDDEN_ITEM_\w+\s+EQU\s+(\w+)",
+                        HIDDEN_ITEMS.read_text(), re.M)
+    return ground + hidden
+
+
+def item_tiers():
+    """Tier of each item a pickup may swap, by shop price. Key items stay out,
+    so the spots holding them keep them."""
+    prices = {name: int(price) for price, name in re.findall(
+        r"^\s*bcd3 (\d+)\s*;\s*(\w+)", ITEM_PRICES.read_text(), re.M)}
+    keys = set(re.findall(r"^\s*dbit TRUE\s*;\s*(\w+)", KEY_ITEMS.read_text(), re.M))
+    tiers = {}
+    for item in pickup_items():
+        if item in keys:
+            continue
+        if item in ITEM_TIER_OVERRIDES:
+            tiers[item] = ITEM_TIER_OVERRIDES[item]
+        elif prices[item]:
+            tiers[item] = 1 + sum(prices[item] >= b for b in ITEM_TIER_BOUNDS)
+        else:
+            raise SystemExit(f"{item} has no price: give it a tier in ITEM_TIER_OVERRIDES")
+    return tiers
+
+
+def emit_item_tiers(lines):
+    ids = parse_item_ids()
+    tiers = item_tiers()
+    spots = [item for item in pickup_items() if item in tiers]
+    num_items = max(ids[item] for item in tiers) + 1
+    lines += [
+        "; Pickup tiers: each pickup's tier by item id, 0 to leave the spot alone.",
+        "; A spot rolls from its tier's list, which holds one entry per spot",
+        "; with that tier, so common pickups stay common.",
+        "RandoItemTierOf::",
+        "\ttable_width 1",
+    ]
+    by_id = {ids[item]: item for item in tiers}
+    for i in range(num_items):
+        lines.append(f"\tdb {tiers[by_id[i]]} ; {by_id[i]}" if i in by_id else "\tdb 0")
+    lines += [f"\tassert_table_length {num_items}",
+              f"DEF RANDO_ITEM_TIER_IDS EQU {num_items}", ""]
+    tier_numbers = sorted(set(tiers.values()))
+    assert tier_numbers == list(range(1, len(tier_numbers) + 1))
+    lines += ["; each tier's list and its length, tier 1 first", "RandoItemTierLists::",
+              "\ttable_width 3"]
+    for tier in tier_numbers:
+        lines += [f"\tdw RandoItemTier{tier}", f"\tdb RANDO_ITEM_TIER{tier}_SIZE"]
+    lines += [f"\tassert_table_length {len(tier_numbers)}", ""]
+    for tier in tier_numbers:
+        members = sorted((item for item in spots if tiers[item] == tier), key=ids.get)
+        lines += [f"RandoItemTier{tier}::", "\ttable_width 1"]
+        lines += [f"\tdb {', '.join(members[i:i + 6])}" for i in range(0, len(members), 6)]
+        lines += [f"\tassert_table_length {len(members)}",
+                  f"DEF RANDO_ITEM_TIER{tier}_SIZE EQU {len(members)}", ""]
+    return lines
 
 
 def write_outputs(args, lines, pool, starter_sets):

@@ -6,6 +6,7 @@ DEF RANDO_STREAM_TRAINERS EQU 1
 DEF RANDO_STREAM_WILD     EQU 2
 DEF RANDO_STREAM_STARTERS EQU 3
 DEF RANDO_STREAM_TMS      EQU 4
+DEF RANDO_STREAM_ITEMS    EQU 5
 
 EnsureSpeciesMap::
 	ld hl, wRandoSeedText
@@ -147,6 +148,79 @@ PickStarterSet:
 	ld de, sRandoStarters
 	ld c, 3
 	jp RandoCopyBytes
+
+; e = the item a pickup spot holds; e = the item it gives in this game, drawn
+; from the same tier. A pure function of the seed and the spot, so it needs no
+; table and stays the same across a save and reload, or a full bag. Uses
+; sRandoRngState as scratch: generation reseeds it before every stream.
+; Unlike the rest of this file, it switches SRAM on and off itself.
+RandoRollGroundItem::
+	ld a, [wCurMap]
+	ld b, a
+	ldh a, [hSpriteIndex]
+	ld c, a
+	jr RandoRollItem
+
+RandoRollHiddenItem::
+	ld a, [wHiddenItemOrCoinsIndex]
+	ld b, a
+	ld c, $5A ; above any sprite index, so no hidden spot shares a ground one's key
+	; fall through
+
+; b and c = the spot's key
+RandoRollItem:
+	call RandoEnabled
+	ret z
+	ld a, [wRandoFlags]
+	bit RANDO_ITEMS, a
+	ret z
+	ld a, e
+	cp RANDO_ITEM_TIER_IDS
+	ret nc
+	ld hl, RandoItemTierOf
+	ld d, 0
+	add hl, de
+	ld a, [hl]
+	and a
+	ret z ; key items, and anything no pickup holds
+	dec a
+	ld e, a
+	ld hl, RandoItemTierLists
+	add hl, de
+	add hl, de
+	add hl, de
+	push hl
+	push bc
+	call RandoSramOn
+	ld a, RANDO_STREAM_ITEMS
+	call RandoSeedStream
+	pop bc
+; Both key bytes go in before the generator is stepped, as RandoRand
+; clobbers bc.
+	ld hl, sRandoRngState
+	ld a, [hl]
+	xor b
+	ld [hli], a
+	ld a, [hl]
+	xor c
+	ld [hl], a
+	call RandoStateNonzero
+	call RandoRand
+	call RandoRand
+	pop hl
+	ld a, [hli]
+	ld e, a
+	ld a, [hli]
+	ld d, a
+	ld c, [hl]
+	call RandoRandRange ; keeps de
+	ld h, d
+	ld l, e
+	ld d, 0
+	ld e, a
+	add hl, de
+	ld e, [hl]
+	jp RandoSramOff
 
 ; Builds sRandoTms: a permutation rather than independent draws, so no two
 ; sources hand over the same TM. Fisher-Yates downwards, so every arrangement

@@ -29,8 +29,15 @@ PickUpItemCommon:
 	ld d, 0
 	ld e, a
 	add hl, de
+;;;;;;;;;; PureRGBnote: ADDED: randomizer mode. The spot may hold another
+; item of the same tier this game.
+	ld e, [hl]
 	push bc
-	ld b, [hl]
+	callfar RandoRollGroundItem
+	pop bc
+	push bc
+	ld b, e
+;;;;;;;;;;
 	call GiveItem
 	pop bc
 	ld hl, NoMoreRoomForItemText

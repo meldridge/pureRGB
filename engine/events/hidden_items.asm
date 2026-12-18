@@ -37,7 +37,14 @@ HiddenItemsInit:
 	call EnableAutoTextBoxDrawing
 	ld a, 1
 	ld [wDoNotWaitForButtonPressAfterDisplayingText], a
+;;;;;;;;;; PureRGBnote: ADDED: randomizer mode. The spot may hold another item
+; of the same tier this game. Written back, so .give hands over the same item.
 	ld a, [wHiddenEventFunctionArgument] ; item ID
+	ld e, a
+	callfar RandoRollHiddenItem
+	ld a, e
+	ld [wHiddenEventFunctionArgument], a
+;;;;;;;;;;
 	ld [wNamedObjectIndex], a
 	call GetItemName
 	xor a ; clear z flag and set a = 0

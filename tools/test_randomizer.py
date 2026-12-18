@@ -580,6 +580,8 @@ def parse_pool():
         m = re.match(r"^(Rando\w+)::", s)
         if m:
             current = m.group(1)
+            if current.startswith("RandoItemTier"):
+                break  # pickup tiers follow; pickup_roll_test reads them from the generator
             sections[current] = []
             continue
         m = re.match(r"^db\s+(\S+)$", s)
@@ -1857,6 +1859,109 @@ def tm_text_test(rom, syms, check):
     check("TMs: the text seed changes some explained TM", changed > 0)
 
 
+ITEMS_BIT = 1 << RANDO_FLAG_BITS["RANDO_ITEMS"]
+ITEM_FLAG_CASES = ((False, ALL_FLAGS), (True, 0), (True, ALL_FLAGS & ~ITEMS_BIT),
+                   (True, ITEMS_BIT), (True, ALL_FLAGS))
+
+
+def roll_item(rom, syms, template, item, key, seeded=True, flags=ALL_FLAGS):
+    """The item a spot gives: key is (map, sprite) for a ball, or a hidden
+    item's index."""
+    cpu = tm_state(rom, syms, template, seeded, flags)
+    if isinstance(key, tuple):
+        cpu.ram[syms["wCurMap"][1]], cpu.ram[syms["hSpriteIndex"][1]] = key
+        name = "RandoRollGroundItem"
+    else:
+        cpu.ram[syms["wHiddenItemOrCoinsIndex"][1]] = key
+        name = "RandoRollHiddenItem"
+    cpu.bank, entry = syms[name]
+    cpu.e = item
+    cpu.run(entry)
+    return cpu.e
+
+
+def pickup_roll_test(rom, syms, check):
+    """A spot rolls within its own item's tier, the same way every time."""
+    import generate_species_pool as gen
+    ids = gen.parse_item_ids()
+    tiers = {ids[item]: tier for item, tier in gen.item_tiers().items()}
+    members = {t: {i for i, tier in tiers.items() if tier == t} for t in set(tiers.values())}
+    template = primed(rom, syms, "AAAA")
+    keys = [(m, s) for m in range(0, 240, 7) for s in range(1, 16, 2)] + list(range(0, 69, 3))
+    for item in (ids["POTION"], ids["REVIVE"], ids["RARE_CANDY"]):
+        rolls = [roll_item(rom, syms, template, item, k) for k in keys]
+        tier = members[tiers[item]]
+        check(f"items: ${item:02X} always rolls within its tier",
+              all(r in tier for r in rolls), f"{set(rolls) - tier}")
+        check(f"items: ${item:02X} rolls vary across spots",
+              len(set(rolls)) >= min(len(tier), 6), f"{sorted(set(rolls))}")
+        check(f"items: ${item:02X} rolls the same twice",
+              [roll_item(rom, syms, template, item, k) for k in keys[:12]] == rolls[:12])
+    other = primed(rom, syms, "SAVEDKEY")
+    check("items: another seed rolls differently",
+          [roll_item(rom, syms, other, ids["RARE_CANDY"], k) for k in keys]
+          != [roll_item(rom, syms, template, ids["RARE_CANDY"], k) for k in keys])
+    fixed = [(n, ids[n]) for n in ("CARD_KEY", "SECRET_KEY", "GOLD_TEETH", "MASTER_BALL")]
+    fixed += [("HM01", TM01 - 5), ("TM01", TM01), ("TM50", TM01 + NUM_TMS - 1)]
+    for name, item in fixed:
+        check(f"items: {name} is never swapped",
+              all(roll_item(rom, syms, template, item, k) == item for k in keys[:20]))
+    for seeded, flags in ITEM_FLAG_CASES:
+        on = seeded and flags & ITEMS_BIT
+        rolls = [roll_item(rom, syms, template, ids["RARE_CANDY"], k, seeded, flags)
+                 for k in keys[:20]]
+        check(f"items: seeded={seeded}, flags={flags:#04x} {'swaps' if on else 'keeps'}",
+              (rolls != [ids["RARE_CANDY"]] * 20) if on else
+              rolls == [ids["RARE_CANDY"]] * 20)
+
+
+def pickup_hook_test(rom, syms, check):
+    """Both pickup routines hand over, and name, what the spot rolls."""
+    import generate_species_pool as gen
+    ids = gen.parse_item_ids()
+    template = primed(rom, syms, "AAAA")
+    candy = ids["RARE_CANDY"]
+    for seeded, flags in ITEM_FLAG_CASES:
+        # a ball: sprite 3 on map 51, holding four
+        expected = roll_item(rom, syms, template, candy, (51, 3), seeded, flags)
+        cpu = tm_state(rom, syms, template, seeded, flags)
+        cpu.ram[syms["wCurMap"][1]] = 51
+        cpu.ram[syms["hSpriteIndex"][1]] = 3
+        cpu.ram[syms["wSpriteToggleableObjectIndices"][1] + 3] = 0x10
+        cpu.ram[syms["wMapSpriteExtraData"][1] + 4] = candy
+        cpu.c = 4
+        cpu.bank, cpu.pc = syms["PickUpItemCommon"]
+        cpu.ram[syms["hLoadedROMBank"][1]] = cpu.bank
+        for _ in range(200_000):
+            if cpu.pc == syms["GiveItem"][1]:
+                break
+            cpu.step()
+        else:
+            raise AssertionError("PickUpItemCommon did not reach GiveItem")
+        check(f"items: ball hands over its roll, seeded={seeded}, flags={flags:#04x}",
+              (cpu.b, cpu.c) == (expected, 4), f"b=${cpu.b:02X} c={cpu.c}")
+
+        # a hidden spot: the fifth in HiddenItemCoords
+        index = 4
+        at = rom_offset(syms, "HiddenItemCoords") + 3 * index
+        cur_map, y, x = rom[at:at + 3]
+        expected = roll_item(rom, syms, template, candy, index, seeded, flags)
+        cpu = tm_state(rom, syms, template, seeded, flags)
+        cpu.ram[syms["wCurMap"][1]] = cur_map
+        cpu.ram[syms["wHiddenEventY"][1]] = y
+        cpu.ram[syms["wHiddenEventX"][1]] = x
+        cpu.ram[syms["wHiddenEventFunctionArgument"][1]] = candy
+        flag_bytes = syms["wObtainedHiddenItemsFlags"][1]
+        cpu.ram[flag_bytes:flag_bytes + 16] = bytes(16)
+        cpu.bank, entry = syms["HiddenItemsInit"]
+        cpu.ram[syms["hLoadedROMBank"][1]] = cpu.bank
+        cpu.run(entry)
+        check(f"items: hidden spot names and keeps its roll, seeded={seeded}, flags={flags:#04x}",
+              cpu.ram[syms["wHiddenItemOrCoinsIndex"][1]] == index and
+              cpu.ram[syms["wHiddenEventFunctionArgument"][1]] == expected and
+              cpu.ram[syms["wNamedObjectIndex"][1]] == expected)
+
+
 def settings_runtime_test(rom, syms, check):
     cpu = Cpu(rom, syms["RandoSettingArrowCoord"][0])
     tilemap = syms["wTileMap"][1]
@@ -2221,6 +2326,10 @@ def main():
     tm_give_test(rom, syms, check)
     tm_prize_test(rom, syms, check)
     tm_text_test(rom, syms, check)
+
+    print("\npickups")
+    pickup_roll_test(rom, syms, check)
+    pickup_hook_test(rom, syms, check)
 
     fixed = sum(1 for s in pool if maps[0x12345678][s] == s)
     print(f"\n  (seed $12345678 leaves {fixed}/{len(pool)} species unchanged)")

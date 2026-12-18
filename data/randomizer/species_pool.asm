@@ -1306,3 +1306,148 @@ RandoStarterTriples::
 	db ODDISH, ZUBAT, SLOWPOKE ; cycle
 	db DODUO, PSYDUCK, PARAS ; cycle
 	assert_table_length RANDO_NUM_STARTER_SETS
+
+; Pickup tiers: each pickup's tier by item id, 0 to leave the spot alone.
+; A spot rolls from its tier's list, which holds one entry per spot
+; with that tier, so common pickups stay common.
+RandoItemTierOf::
+	table_width 1
+	db 0
+	db 0
+	db 0
+	db 1 ; GREAT_BALL
+	db 1 ; POKE_BALL
+	db 2 ; HYPER_BALL
+	db 0
+	db 0
+	db 0
+	db 0
+	db 3 ; MOON_STONE
+	db 1 ; ANTIDOTE
+	db 0
+	db 0
+	db 1 ; AWAKENING
+	db 0
+	db 2 ; FULL_RESTORE
+	db 2 ; MAX_POTION
+	db 2 ; HYPER_POTION
+	db 1 ; SUPER_POTION
+	db 1 ; POTION
+	db 0
+	db 0
+	db 2 ; OLD_COIN
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 2 ; FIRE_STONE
+	db 2 ; THUNDER_STONE
+	db 2 ; WATER_STONE
+	db 3 ; HP_UP
+	db 3 ; PROTEIN
+	db 3 ; IRON
+	db 3 ; CARBOS
+	db 3 ; CALCIUM
+	db 3 ; RARE_CANDY
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 2 ; LEAF_STONE
+	db 0
+	db 3 ; NUGGET
+	db 0
+	db 0
+	db 1 ; FULL_HEAL
+	db 2 ; REVIVE
+	db 2 ; MAX_REVIVE
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 1 ; X_SPECIAL
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 0
+	db 3 ; PP_UP
+	db 0
+	db 2 ; MAX_ETHER
+	db 0
+	db 3 ; MAX_ELIXER
+	assert_table_length 84
+DEF RANDO_ITEM_TIER_IDS EQU 84
+
+; each tier's list and its length, tier 1 first
+RandoItemTierLists::
+	table_width 3
+	dw RandoItemTier1
+	db RANDO_ITEM_TIER1_SIZE
+	dw RandoItemTier2
+	db RANDO_ITEM_TIER2_SIZE
+	dw RandoItemTier3
+	db RANDO_ITEM_TIER3_SIZE
+	assert_table_length 3
+
+RandoItemTier1::
+	table_width 1
+	db GREAT_BALL, GREAT_BALL, POKE_BALL, ANTIDOTE, AWAKENING, SUPER_POTION
+	db SUPER_POTION, POTION, POTION, POTION, POTION, FULL_HEAL
+	db FULL_HEAL, X_SPECIAL
+	assert_table_length 14
+DEF RANDO_ITEM_TIER1_SIZE EQU 14
+
+RandoItemTier2::
+	table_width 1
+	db HYPER_BALL, HYPER_BALL, HYPER_BALL, FULL_RESTORE, MAX_POTION, MAX_POTION
+	db HYPER_POTION, HYPER_POTION, HYPER_POTION, HYPER_POTION, OLD_COIN, OLD_COIN
+	db FIRE_STONE, THUNDER_STONE, WATER_STONE, LEAF_STONE, REVIVE, REVIVE
+	db REVIVE, MAX_REVIVE, MAX_REVIVE, MAX_REVIVE, MAX_REVIVE, MAX_REVIVE
+	db MAX_ETHER, MAX_ETHER, MAX_ETHER
+	assert_table_length 27
+DEF RANDO_ITEM_TIER2_SIZE EQU 27
+
+RandoItemTier3::
+	table_width 1
+	db MOON_STONE, MOON_STONE, HP_UP, HP_UP, HP_UP, HP_UP
+	db HP_UP, HP_UP, HP_UP, HP_UP, HP_UP, HP_UP
+	db HP_UP, PROTEIN, PROTEIN, PROTEIN, PROTEIN, PROTEIN
+	db PROTEIN, PROTEIN, PROTEIN, PROTEIN, IRON, IRON
+	db IRON, IRON, IRON, IRON, IRON, IRON
+	db IRON, IRON, IRON, CARBOS, CARBOS, CARBOS
+	db CARBOS, CARBOS, CARBOS, CARBOS, CARBOS, CARBOS
+	db CARBOS, CARBOS, CALCIUM, CALCIUM, CALCIUM, CALCIUM
+	db CALCIUM, CALCIUM, CALCIUM, CALCIUM, CALCIUM, CALCIUM
+	db CALCIUM, CALCIUM, RARE_CANDY, RARE_CANDY, RARE_CANDY, RARE_CANDY
+	db RARE_CANDY, RARE_CANDY, RARE_CANDY, RARE_CANDY, RARE_CANDY, RARE_CANDY
+	db RARE_CANDY, RARE_CANDY, RARE_CANDY, RARE_CANDY, RARE_CANDY, RARE_CANDY
+	db RARE_CANDY, RARE_CANDY, RARE_CANDY, RARE_CANDY, RARE_CANDY, RARE_CANDY
+	db RARE_CANDY, NUGGET, NUGGET, NUGGET, NUGGET, NUGGET
+	db NUGGET, NUGGET, NUGGET, NUGGET, PP_UP, PP_UP
+	db PP_UP, PP_UP, PP_UP, PP_UP, PP_UP, PP_UP
+	db PP_UP, PP_UP, PP_UP, PP_UP, PP_UP, PP_UP
+	db PP_UP, PP_UP, PP_UP, PP_UP, PP_UP, MAX_ELIXER
+	db MAX_ELIXER, MAX_ELIXER, MAX_ELIXER
+	assert_table_length 111
+DEF RANDO_ITEM_TIER3_SIZE EQU 111
