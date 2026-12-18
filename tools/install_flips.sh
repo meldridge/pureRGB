@@ -8,10 +8,22 @@ mkdir -p "$HOME/.local/bin"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
+# Flips v198. Fetching by commit makes git verify the source, whichever
+# host serves it; GitHub's copy is an archived mirror of disroot's.
+FLIPS_COMMIT=359d414cff73b3e0400871d3c288a59b36564834
+FLIPS_REPOS=(
+	https://git.disroot.org/Sir_Walrus/Flips.git
+	https://github.com/Sir-Walrus/Flips.git
+)
+
 cd "$tmp"
-curl -fsSL -o flips.tar.gz https://github.com/Sir-Walrus/Flips/tarball/v198
-tar -xzf flips.tar.gz
-cd *-Flips-*
+git init -q flips
+cd flips
+for repo in "${FLIPS_REPOS[@]}"; do
+	git fetch -q --depth 1 "$repo" "$FLIPS_COMMIT" && break
+	echo "warning: could not fetch Flips from $repo" >&2
+done
+git checkout -q "$FLIPS_COMMIT"
 
 TARGET=cli make
 install -m 755 flips "$HOME/.local/bin/flips"

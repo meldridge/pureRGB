@@ -3,7 +3,7 @@
 #
 # Requirements:
 #   - make, rgbds (see INSTALL.md)
-#   - Floating IPS (flips): https://github.com/Sir-Walrus/Flips/releases/latest
+#   - Floating IPS (flips): https://git.disroot.org/Sir_Walrus/Flips
 #     Run tools/install_flips.sh to install flips into WSL without sudo.
 #
 # Base ROMs (unmodified) must live one directory above this project:
