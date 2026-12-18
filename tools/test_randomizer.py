@@ -470,47 +470,39 @@ def save_lifecycle_test(rom, syms, check):
     check("save: checksum detects seed corruption", cpu.flag(C))
 
 
-def legacy_save_test(rom, syms, check):
-    """A save from an earlier randomizer build survives everything short of
-    the player saving a new game over it."""
-    legacy = syms["sRandoLegacyMagic"][1] - 0xA000
-    end = syms["sRandoLegacyEnd"][1] - 0xA000
-    seedaddr = syms["wRandoSeedText"][1]
+def option_guard_test(rom, syms, check):
+    """The title screen's OPTION re-saves a loaded game only if this build can
+    read it, so a later build's save is left for that build."""
+    bank, menu = syms["MainMenu"]
+    _, done = syms["MainMenu.doneSavingOptions"]
+    cbank, caddr = syms["RandoCheckSaveBytes"]
+    offset = bank * 0x4000 - 0x4000
+    # the guard's callfar: ld hl, RandoCheckSaveBytes / ld b, BANK(RandoCheckSaveBytes)
+    guard = rom.index(bytes([0x21, caddr & 0xFF, caddr >> 8, 0x06, cbank]),
+                      offset + menu, offset + done) - offset
+    opts = syms["wOptions3"][1]
+    name = syms["wPlayerName"][1]
 
-    def old_save():
+    for label, fmt, resaved in (("an unknown format", RANDO_SAVE_FORMAT + 1, False),
+                                ("this build's format", RANDO_SAVE_FORMAT, True)):
         cpu = BankedCpu(rom, 1)
-        cpu.call(syms, "SaveGameData")  # the old builds kept nothing in the main data
-        cpu.sram[legacy:end] = b"RAND\x8f\x38\x1e\xbe" + bytes(i & 255 for i in range(end - legacy - 8))
-        return cpu, bytes(cpu.sram)
-
-    def refused(cpu):
-        cpu.call(syms, "TryLoadSaveFile")
-        cpu.call(syms, "RandoCheckSaveBytes")
-        return cpu.flag(C)
-
-    cpu, before = old_save()
-    check("legacy: an old build's save is refused", refused(cpu))
-    set_seed(cpu, syms, "A")
-    cpu.e = parse_pool()[0][0]
-    cpu.call(syms, "ApplyRandoSpecies")  # what previewing a starter builds
-    check("legacy: building this build's cache leaves the old state alone",
-          bytes(cpu.sram[legacy:end]) == before[legacy:end])
-    check("legacy: an abandoned new game leaves the old save refused", refused(cpu))
-    check("legacy: an abandoned new game leaves the old save as it was",
-          bytes(cpu.sram[:legacy]) == before[:legacy] and
-          bytes(cpu.sram[0x2000:]) == before[0x2000:])
-
-    for name, seed in (("a randomizer", "A"), ("an ordinary", None)):
-        cpu, before = old_save()
-        if seed:
-            set_seed(cpu, syms, seed)
-        else:
-            cpu.ram[seedaddr:seedaddr + 10] = bytes(10)
+        set_seed(cpu, syms, "OPTION")
+        cpu.ram[syms["wRandoSaveFormat"][1]] = fmt
+        cpu.ram[name:name + 2] = b"\x80\x50"  # a save is one with a player name
         cpu.call(syms, "SaveGameData")
-        check(f"legacy: saving {name} game over it retires the old state",
-              cpu.sram[legacy] == 0 and not refused(cpu))
-        check(f"legacy: retiring clears only the magic's first byte",
-              bytes(cpu.sram[legacy + 1:end]) == before[legacy + 1:end])
+        before = bytes(cpu.sram)
+        cpu.ram[opts] ^= 1  # an option changed on the menu
+        cpu.bank = bank
+        cpu.ram[syms["hLoadedROMBank"][1]] = bank
+        cpu.pc, cpu.steps = guard, 0
+        while not (cpu.pc == done and cpu.bank == bank):
+            cpu.step()
+            cpu.steps += 1
+            if cpu.steps > 5_000_000:
+                raise RuntimeError("OPTION path did not reach doneSavingOptions")
+        saved = bytes(cpu.sram) != before
+        check(f"save: OPTION {'re-saves' if resaved else 'leaves'} a save in {label}",
+              saved == resaved)
 
 
 def options_default_test(rom, syms, check):
@@ -728,7 +720,7 @@ def save_format_test(rom, syms, check):
     def zero(cpu):
         cpu.ram[seedaddr:seedaddr + 10] = bytes(10)
 
-    def prototype(cpu):
+    def untagged(cpu):
         cpu.ram[fmt] = 0
 
     def unknown_tag(cpu):
@@ -749,32 +741,9 @@ def save_format_test(rom, syms, check):
     def blank(cpu):
         cpu.ram[seedaddr:seedaddr + 8] = b"\x50" * 8
 
-    key = syms["sRandoCacheKey"][1]
-    legacy = syms["sRandoLegacyMagic"][1]
-
-    def prototype_magic(cpu, seed=b"\x47\x85\x0f\xbf"):
-        zero(cpu)
-        cpu.ram[legacy:legacy + 8] = b"RAND" + seed
-
     check("save: ordinary save is accepted", not checked(zero))
-    check("save: first prototype's SRAM magic is refused", checked(prototype_magic))
-    check("save: prototype magic with no seed is an ordinary game",
-          not checked(lambda cpu: prototype_magic(cpu, bytes(4))))
-    cpu = primed(rom, syms, "SAVEFMT")
-    prototype_magic(cpu)
-    cpu.bank, entry = syms["RandoForgetPrototype"]
-    cpu.run(entry)
-    cpu.bank, entry = syms["RandoCheckSaveBytes"]
-    cpu.run(entry)
-    check("save: saving clears a prototype's magic", not cpu.flag(C))
-    cpu = primed(rom, syms, "SAVEFMT")
-    before = bytes(cpu.ram[key:key + 11])
-    cpu.bank, entry = syms["RandoForgetPrototype"]
-    cpu.run(entry)
-    check("save: saving leaves this build's cache key alone",
-          bytes(cpu.ram[key:key + 11]) == before)
     check("save: tagged randomizer save is accepted", not checked(lambda cpu: None))
-    for name, setup in (("untagged prototype", prototype), ("unknown format", unknown_tag),
+    for name, setup in (("untagged seed", untagged), ("unknown format", unknown_tag),
                         ("unknown setting bit", unknown_flag), ("no settings", no_flags),
                         ("seed with a gap", gap), ("seed with a control byte", control_char),
                         ("blank seed", blank)):
@@ -2027,7 +1996,7 @@ def main():
     cache_key_test(rom, syms, check)
     save_format_test(rom, syms, check)
     save_lifecycle_test(rom, syms, check)
-    legacy_save_test(rom, syms, check)
+    option_guard_test(rom, syms, check)
     options_default_test(rom, syms, check)
 
     print("\nstarter sets")

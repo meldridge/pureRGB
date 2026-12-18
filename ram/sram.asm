@@ -27,17 +27,6 @@ sBoxRenamedFlagsEnd::
 sBoxNames:: ds NUM_BOXES * BOX_NAME_LENGTH ; 72 bytes
 
 ; PureRGBnote: ADDED: randomizer mode.
-; Earlier randomizer builds kept their state from here on: the first prototype
-; and randomizer-mode their seed, behind "RAND" in sRandoLegacyMagic. Their
-; saves are refused, but must stay intact for the builds that made them, so
-; nothing here is written until this build has saved over the game they belong to.
-sRandoLegacyMagic:: ds 4
-	ds $BD46 - $BBB5 - 4 ; randomizer-mode reached $BD45, the furthest of them
-sRandoLegacyEnd::
-	; those builds wrote to these fixed addresses
-	ASSERT sRandoLegacyMagic == $BBB5
-	ASSERT sRandoLegacyEnd == $BD46
-
 ; Derived cache only. The authoritative seed and settings live in wMainData.
 sRandoCacheKey:: ds RANDO_SEED_LENGTH + 3 ; seed text, generation version, data fingerprint
 sRandoShuffle:: ds RANDO_POOL_SIZE

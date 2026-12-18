@@ -277,8 +277,7 @@ SaveGameData::
 	ld [wSaveFileStatus], a
 	call SaveMainData
 	call SaveCurrentBoxData
-	call SavePartyAndDexData
-	jpfar RandoForgetPrototype ; PureRGBnote: ADDED: randomizer mode
+	jp SavePartyAndDexData
 
 CalcCheckSum:
 ;Check Sum (result[1 byte] is complemented)

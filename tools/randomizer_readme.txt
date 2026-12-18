@@ -30,9 +30,8 @@ The Mew glitch depends on the seed, as the trainers it relies on may change.
 
 RANDOM starts ON. To play ordinary Pure RGB, set RANDOM to OFF on OPTION
 page 5. Saves from ordinary Pure RGB keep their own setting and load as
-ordinary games. Saves from earlier randomizer test builds won't load, and
-are left untouched until you save a new game over them: keep the old build
-to carry on with those.
+ordinary games. Saves from earlier randomizer test builds aren't supported:
+keep the build that made them to carry on with those.
 
 Downloads: https://github.com/meldridge/pureRGB/releases/latest
 Report randomizer bugs: https://github.com/meldridge/pureRGB/issues
