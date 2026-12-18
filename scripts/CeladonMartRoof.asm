@@ -161,19 +161,19 @@ CeladonMartRoofLittleGirlYayText:
 
 CeladonMartRoofLittleGirlReceivedTM13Text:
 	text_far _GenericPlayerReceivedTextSFX1
-	text_far _CeladonMartRoofLittleGirlTM13ExplanationText
+	text_far RandoRoofFreshWaterTmText ; PureRGBnote: CHANGED: randomizer mode
 	text_waitbutton
 	text_end
 
 CeladonMartRoofLittleGirlReceivedTM48Text:
 	text_far _GenericPlayerReceivedTextSFX1
-	text_far _CeladonMartRoofLittleGirlTM48ExplanationText
+	text_far RandoRoofSodaPopTmText ; PureRGBnote: CHANGED: randomizer mode
 	text_waitbutton
 	text_end
 
 CeladonMartRoofLittleGirlReceivedTM49Text:
 	text_far _GenericPlayerReceivedTextSFX1
-	text_far _CeladonMartRoofLittleGirlTM49ExplanationText
+	text_far RandoRoofLemonadeTmText ; PureRGBnote: CHANGED: randomizer mode
 	text_waitbutton
 	text_end
 

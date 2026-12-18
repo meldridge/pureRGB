@@ -133,7 +133,7 @@ FuchsiaGymKogaSoulBadgeInfoText:
 FuchsiaGymKogaReceivedTM06Text:
 	text_far _FuchsiaGymKogaReceivedTM06Text
 	sound_get_key_item
-	text_far_end _FuchsiaGymKogaTM06ExplanationText
+	text_far_end RandoKogaTmText ; PureRGBnote: CHANGED: randomizer mode
 
 FuchsiaGymKogaTM06NoRoomText:
 	text_far_end _FuchsiaGymKogaTM06NoRoomText

@@ -133,7 +133,7 @@ PewterGymBrockText:
 
 PewterGymReceivedTM34Text:
 	text_far _GenericPlayerReceivedTextSFX1
-	text_far_end _TM34ExplanationText
+	text_far_end RandoBrockTmText ; PureRGBnote: CHANGED: randomizer mode
 
 PewterGymTM34NoRoomText:
 	text_far_end _PewterGymTM34NoRoomText

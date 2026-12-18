@@ -131,7 +131,7 @@ SaffronGymSabrinaText:
 
 SaffronGymSabrinaReceivedTM46Text:
 	text_far _GenericPlayerReceivedTextSFX1
-	text_far_end _TM46ExplanationText
+	text_far_end RandoSabrinaTmText ; PureRGBnote: CHANGED: randomizer mode
 
 SaffronGymChanneler1Text:
 	script_trainer SaffronGymTrainerHeader0

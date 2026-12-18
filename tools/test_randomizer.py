@@ -1709,6 +1709,154 @@ def presentation_test(rom, syms, check):
                   cpu.get_hl() == syms[f"{name}.{selected}"][1] and named)
 
 
+TM01 = 0xC9
+NUM_TMS = 50
+TMS_BIT = 1 << RANDO_FLAG_BITS["RANDO_TMS"]
+# (seeded, flags), as for gifts
+TM_FLAG_CASES = ((False, ALL_FLAGS), (True, 0), (True, ALL_FLAGS & ~TMS_BIT),
+                 (True, TMS_BIT), (True, ALL_FLAGS))
+
+
+def tm_table(rom, syms, seed):
+    addr = syms["sRandoTms"][1]
+    return list(primed(rom, syms, seed).ram[addr:addr + NUM_TMS])
+
+
+def tm_order_test(rom, syms, check):
+    """Each seed swaps TMs by a permutation: every TM is still somewhere."""
+    seeds = ["A", "AAAA", "SAVEDKEY", 0x12345678, 0xDEADBEEF]
+    tables = {seed: tm_table(rom, syms, seed) for seed in seeds}
+    for seed, table in tables.items():
+        check(f"TMs: seed {seed} is a permutation of the 50 TMs",
+              sorted(table) == list(range(NUM_TMS)), f"{table}")
+        moved = sum(1 for i, t in enumerate(table) if t != i)
+        check(f"TMs: seed {seed} moves most TMs", moved > NUM_TMS // 2,
+              f"only {moved} moved")
+    check("TMs: the same seed gives the same order",
+          tm_table(rom, syms, "AAAA") == tables["AAAA"])
+    check("TMs: different seeds give different orders",
+          len({tuple(t) for t in tables.values()}) == len(tables))
+
+
+def tm_state(rom, syms, template, seeded, flags):
+    cpu = Cpu(rom, 1)
+    cpu.ram[:] = template.ram
+    if not seeded:
+        cpu.ram[syms["wRandoSeedText"][1]] = 0
+    cpu.ram[syms["wRandoFlags"][1]] = flags
+    return cpu
+
+
+def tm_give_test(rom, syms, check):
+    """GiveItem swaps a TM, and nothing else, before it names the item."""
+    template = primed(rom, syms, "AAAA")
+    table = tm_table(rom, syms, "AAAA")
+    stop = syms["GiveItem.notATm"][1]
+    items = [(TM01 + i, i) for i in (0, 5, 33, NUM_TMS - 1)]
+    items += [(TM01 - 1, None), (TM01 + NUM_TMS, None), (0x01, None), (0x14, None)]
+    for seeded, flags in TM_FLAG_CASES:
+        on = seeded and flags & TMS_BIT
+        for item, index in items:
+            cpu = tm_state(rom, syms, template, seeded, flags)
+            cpu.b, cpu.c = item, 7
+            cpu.set_de(0x1234)
+            cpu.ram[syms["hLoadedROMBank"][1]] = 1
+            cpu.pc = syms["GiveItem"][1]
+            for _ in range(200_000):
+                if cpu.pc == stop:
+                    break
+                cpu.step()
+            else:
+                raise AssertionError("GiveItem did not reach its TM hook's end")
+            expected = TM01 + table[index] if on and index is not None else item
+            check(f"TMs: GiveItem ${item:02X}, seeded={seeded}, flags={flags:#04x}",
+                  (cpu.b, cpu.c, cpu.get_de(), cpu.ram[syms["hLoadedROMBank"][1]])
+                  == (expected, 7, 0x1234, 1),
+                  f"b=${cpu.b:02X} c={cpu.c} de=${cpu.get_de():04X}")
+
+
+def tm_prize_test(rom, syms, check):
+    """The Game Corner names the TM that GiveItem will hand over."""
+    src = (ROOT / "engine/events/prize_menu.asm").read_text()
+    names = src.count("call GetItemName")
+    hooked = src.count("callfar RandoRemapNamedTm\n\tcall GetItemName")
+    check("TMs: every Game Corner TM name is remapped first",
+          names == hooked == 4, f"{hooked} of {names}")
+    # the confirm prompt restores the slot's own TM, or GiveItem swaps it twice
+    check("TMs: the prize prompt hands GiveItem the slot's own TM",
+          "callfar RandoRemapNamedTm\n\tcall GetItemName\n\tpop af\n"
+          "\tld [wNamedObjectIndex], a" in src)
+    template = primed(rom, syms, "AAAA")
+    table = tm_table(rom, syms, "AAAA")
+    named = syms["wNamedObjectIndex"][1]
+    for item in (TM01 + 14, TM01 + 22, TM01 - 1, 0x01):
+        for seeded, flags in TM_FLAG_CASES:
+            cpu = tm_state(rom, syms, template, seeded, flags)
+            cpu.ram[named] = item
+            bank, entry = syms["RandoRemapNamedTm"]
+            cpu.bank = bank
+            cpu.run(entry)
+            is_tm = TM01 <= item < TM01 + NUM_TMS
+            expected = (TM01 + table[item - TM01]
+                        if seeded and flags & TMS_BIT and is_tm else item)
+            check(f"TMs: prize name ${item:02X}, seeded={seeded}, flags={flags:#04x}",
+                  cpu.ram[named] == expected)
+
+
+def tm_text_test(rom, syms, check):
+    """Each TM explanation keeps its own line unless the TM changed; then the
+    shared line names the TM that arrived and the move it teaches."""
+    src = (ROOT / "engine/randomizer/randomizer.asm").read_text()
+    wrappers = re.findall(r"^\trando_tm_text (\w+),", src, re.M)
+    check("TMs: every TM explanation has a wrapper", len(wrappers) == 17,
+          f"{len(wrappers)}: {wrappers}")
+    template = primed(rom, syms, "TEXTTEST")
+    table = tm_table(rom, syms, "TEXTTEST")
+    moves = rom_offset(syms, "TechnicalMachines")
+    name_bank, _ = syms["MoveNameJumpTable"]
+    name_table = rom_offset(syms, "MoveNameJumpTable")
+    string_buf = syms["wStringBuffer"][1]
+    name_buf = syms["wNameBuffer"][1]
+    stop = syms["PrintText_NoCreatingTextBox"][1]
+    changed = 0
+
+    def move_name(move):
+        ptr = name_table + 2 * (move - 1)
+        addr = rom[ptr] | rom[ptr + 1] << 8
+        at = addr if addr < 0x4000 else name_bank * 0x4000 + addr - 0x4000
+        return rom[at:rom.index(0x50, at)]
+
+    for name in wrappers:
+        bank, entry = syms[name]
+        at = bank * 0x4000 + entry - 0x4000
+        assert rom[at] == 8 and rom[at + 1] == 0x3E  # text_asm, ld a, the source's TM
+        index = rom[at + 2] - TM01
+        assert 0 <= index < NUM_TMS
+        moved = table[index]
+        changed += moved != index
+        for seeded, flags in TM_FLAG_CASES:
+            cpu = tm_state(rom, syms, template, seeded, flags)
+            cpu.bank = bank
+            cpu.ram[syms["hLoadedROMBank"][1]] = bank
+            cpu.pc = entry + 1
+            for _ in range(200_000):
+                if cpu.pc == stop:
+                    break
+                cpu.step()
+            else:
+                raise AssertionError(f"{name} did not select a text")
+            randomized = seeded and flags & TMS_BIT and moved != index
+            selected = "randomized" if randomized else "original"
+            ok = cpu.get_hl() == syms[f"{name}.{selected}"][1]
+            if randomized:
+                digits = bytes(0xF6 + int(d) for d in f"{moved + 1:02d}")
+                ok &= bytes(cpu.ram[string_buf:string_buf + 5]) == b"\x93\x8C" + digits + b"\x50"
+                expected = move_name(rom[moves + moved])
+                ok &= bytes(cpu.ram[name_buf:name_buf + len(expected) + 1]) == expected + b"\x50"
+            check(f"TMs: {name}, seeded={seeded}, flags={flags:#04x} uses {selected}", ok)
+    check("TMs: the text seed changes some explained TM", changed > 0)
+
+
 def settings_runtime_test(rom, syms, check):
     cpu = Cpu(rom, syms["RandoSettingArrowCoord"][0])
     tilemap = syms["wTileMap"][1]
@@ -2067,6 +2215,12 @@ def main():
     encounter_rule_test(rom, syms, check)
     prize_king_test(rom, syms, check)
     presentation_test(rom, syms, check)
+
+    print("\nTMs")
+    tm_order_test(rom, syms, check)
+    tm_give_test(rom, syms, check)
+    tm_prize_test(rom, syms, check)
+    tm_text_test(rom, syms, check)
 
     fixed = sum(1 for s in pool if maps[0x12345678][s] == s)
     print(f"\n  (seed $12345678 leaves {fixed}/{len(pool)} species unchanged)")

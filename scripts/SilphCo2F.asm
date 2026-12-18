@@ -97,7 +97,7 @@ SilphCo2FSilphWorkerFText:
 	text_far_end _SilphCo2FSilphWorkerFReceivedTM50Text
 
 .TM50ExplanationText:
-	text_far_end _SilphCo2FSilphWorkerFTM50ExplanationText
+	text_far_end RandoSilphCo2FTmText ; PureRGBnote: CHANGED: randomizer mode
 
 .TM50NoRoomText:
 	text_far_end _SilphCo2FSilphWorkerFTM50NoRoomText

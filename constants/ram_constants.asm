@@ -281,5 +281,5 @@ DEF RANDO_SAVE_FORMAT EQU 1
 ; Bump whenever the species pool or generation algorithm changes. Loading a
 ; different generation version rebuilds every derived table together; seeds
 ; are reproducible only on the same game version.
-DEF RANDO_GEN_VERSION EQU 5
+DEF RANDO_GEN_VERSION EQU 6
 ASSERT RANDO_GEN_VERSION > 0 && RANDO_GEN_VERSION < 256

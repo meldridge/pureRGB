@@ -54,7 +54,7 @@ MrPsychicsHouseMrPsychicText:
 	text_far_end _GenericPlayerReceivedTextSFX1
 
 .TM29ExplanationText:
-	text_far_end _MrPsychicsHouseMrPsychicTM29ExplanationText
+	text_far_end RandoMrPsychicTmText ; PureRGBnote: CHANGED: randomizer mode
 
 .TM29NoRoomText:
 	text_far_end _MrPsychicsHouseMrPsychicTM29NoRoomText

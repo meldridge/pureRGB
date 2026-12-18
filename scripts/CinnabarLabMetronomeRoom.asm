@@ -42,7 +42,7 @@ CinnabarLabMetronomeRoomScientist1Text:
 	text_far_end _GenericPlayerReceivedTextSFX1
 
 .TM35ExplanationText:
-	text_far_end _CinnabarLabMetronomeRoomScientist1TM35ExplanationText
+	text_far_end RandoCinnabarLabTmText ; PureRGBnote: CHANGED: randomizer mode
 
 .TM35NoRoomText:
 	text_far_end _CinnabarLabMetronomeRoomScientist1TM35NoRoomText

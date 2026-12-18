@@ -32,6 +32,7 @@ sRandoCacheKey:: ds RANDO_SEED_LENGTH + 3 ; seed text, generation version, data 
 sRandoShuffle:: ds RANDO_POOL_SIZE
 sRandoShuffleTrainer:: ds RANDO_POOL_SIZE
 sRandoStarters:: ds 3
+sRandoTms:: ds NUM_TMS ; entry n: which TM is handed over in place of TM n+1, less one
 sRandoRngState:: ds 4
 sRandoRngTemp:: ds 4
 sRandoLo:: db

@@ -177,7 +177,7 @@ CeladonGymRainbowBadgeInfoText:
 
 CeladonGymReceivedTM21Text:
 	text_far _GenericPlayerReceivedTextSFX1
-	text_far_end _TM21ExplanationText
+	text_far_end RandoErikaTmText ; PureRGBnote: CHANGED: randomizer mode
 
 CeladonGymTM21NoRoomText:
 	text_far_end _CeladonGymTM21NoRoomText

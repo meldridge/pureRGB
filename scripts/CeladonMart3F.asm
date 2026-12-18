@@ -49,7 +49,7 @@ CeladonMart3FClerkText:
 	text_far_end _GenericPlayerReceivedTextSFX1
 
 .TM18ExplanationText:
-	text_far_end _CeladonMart3FClerkTM18ExplanationText
+	text_far_end RandoCeladonMart3FTmText ; PureRGBnote: CHANGED: randomizer mode
 
 .TM18NoRoomText:
 	text_far_end _CeladonMart3FClerkTM18NoRoomText

@@ -193,7 +193,7 @@ ViridianGymGiovanniText:
 	text_end
 
 ViridianGymGiovanniTM27ExplanationText:
-	text_far_end _ViridianGymGiovanniTM27ExplanationText
+	text_far_end RandoGiovanniTmText ; PureRGBnote: CHANGED: randomizer mode
 
 ViridianGymCooltrainerM1Text:
 	script_trainer ViridianGymTrainerHeader0

@@ -146,7 +146,7 @@ VermilionGymLTSurgeText:
 VermilionGymLTSurgeReceivedTM24Text:
 	text_far _VermilionGymLTSurgeReceivedTM24Text
 	sound_get_key_item
-	text_far_end _TM24ExplanationText
+	text_far_end RandoSurgeTmText ; PureRGBnote: CHANGED: randomizer mode
 
 VermilionGymLTSurgeReceivedThunderBadgeText:
 	text_far_end _VermilionGymLTSurgeReceivedThunderBadgeText

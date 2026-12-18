@@ -121,3 +121,60 @@ _RandoForeignSaveText::
 	line "the build that"
 	cont "made it."
 	prompt
+
+; TM explanations, when the seed changed which TM a source hands over: the TM's
+; name is in wStringBuffer and its move in wNameBuffer.
+_RandoTmTeachesText::
+	text "@"
+	text_ram_stringbuffer
+	text " teaches"
+	line "@"
+	text_ram_namebuffer
+	text "!"
+	done
+
+; after the giver's own lines, as the original explanations are
+_RandoTmContainsText::
+	text_start
+	para "@"
+	text_ram_stringbuffer
+	text " contains"
+	line "@"
+	text_ram_namebuffer
+	text "!"
+	done
+
+; inside the received text, which waits for a button afterwards
+_RandoTmContainsMidText::
+	text_start
+	para "@"
+	text_ram_stringbuffer
+	text " contains"
+	line "@"
+	text_ram_namebuffer
+	text "!@"
+	text_end
+
+; Brock's explanation keeps what he says about TMs in general.
+_RandoBrockTmText::
+	text_start
+
+	para "A <TM> contains a"
+	line "technique that"
+	cont "can be taught to"
+	cont "#MON!"
+
+	para "A <TM> is good only"
+	line "once! So when you"
+	cont "use one to teach"
+	cont "a new technique,"
+	cont "pick the #MON"
+	cont "carefully!"
+
+	para "@"
+	text_ram_stringbuffer
+	text " contains"
+	line "@"
+	text_ram_namebuffer
+	text "!"
+	done

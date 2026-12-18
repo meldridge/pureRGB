@@ -227,7 +227,7 @@ CinnabarGymBlaineVolcanoBadgeInfoText:
 
 CinnabarGymBlaineReceivedTM38Text:
 	text_far _GenericPlayerReceivedTextSFX1
-	text_far_end _CinnabarGymBlaineTM38ExplanationText
+	text_far_end RandoBlaineTmText ; PureRGBnote: CHANGED: randomizer mode
 
 CinnabarGymBlaineTM38NoRoomText:
 	text_far_end _CinnabarGymBlaineTM38NoRoomText

@@ -230,7 +230,7 @@ ViridianCityFisherText:
 	text_end
 
 .TM42ExplanationText:
-	text_far_end _ViridianCityFisherTM42ExplanationText
+	text_far_end RandoViridianFisherTmText ; PureRGBnote: CHANGED: randomizer mode
 
 .TM42NoRoomText:
 	text_far_end _ViridianCityFisherTM42NoRoomText

@@ -2,6 +2,24 @@ GiveItem::
 ; Give player quantity c of item b,
 ; and copy the item's name to wStringBuffer.
 ; Return carry on success.
+;;;;;;;;;; PureRGBnote: ADDED: randomizer mode. A TM is swapped here, before its
+; name is copied below, so the message names the TM that arrives. Marts add
+; items without coming through here, so they still sell what they show.
+	ld a, b
+	sub TM01
+	cp NUM_TMS
+	jr nc, .notATm
+	push de
+	push bc ; c is the quantity, and the bank switch clobbers bc
+	ld e, a
+	callfar RandoRemapTm
+	pop bc
+	ld a, e
+	add TM01
+	ld b, a
+	pop de
+.notATm
+;;;;;;;;;;
 	ld a, b
 	ld [wNamedObjectIndex], a
 	ld [wCurItem], a

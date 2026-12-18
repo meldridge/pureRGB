@@ -110,7 +110,7 @@ CeruleanGymMistyText:
 	text_far_end _CeruleanGymMistyPreBattleText
 
 .TM11ExplanationText:
-	text_far_end _CeruleanGymMistyTM11ExplanationText
+	text_far_end RandoMistyTmText ; PureRGBnote: CHANGED: randomizer mode
 
 CeruleanGymMistyReceivedCascadeBadgeText:
 	text_far _CeruleanGymMistyReceivedCascadeBadgeText

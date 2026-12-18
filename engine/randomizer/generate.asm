@@ -5,6 +5,7 @@
 DEF RANDO_STREAM_TRAINERS EQU 1
 DEF RANDO_STREAM_WILD     EQU 2
 DEF RANDO_STREAM_STARTERS EQU 3
+DEF RANDO_STREAM_TMS      EQU 4
 
 EnsureSpeciesMap::
 	ld hl, wRandoSeedText
@@ -59,6 +60,10 @@ GenerateSpeciesMap:
 	ld a, RANDO_STREAM_STARTERS
 	call RandoSeedStream
 	call PickStarterSet
+
+	ld a, RANDO_STREAM_TMS
+	call RandoSeedStream
+	call ShuffleTms
 
 ; Publish the key only once all tables are complete, with the version last.
 	ld hl, wRandoSeedText
@@ -142,6 +147,42 @@ PickStarterSet:
 	ld de, sRandoStarters
 	ld c, 3
 	jp RandoCopyBytes
+
+; Builds sRandoTms: a permutation rather than independent draws, so no two
+; sources hand over the same TM. Fisher-Yates downwards, so every arrangement
+; is equally likely.
+ShuffleTms:
+	ld hl, sRandoTms
+	xor a
+.fill
+	ld [hli], a
+	inc a
+	cp NUM_TMS
+	jr nz, .fill
+	ld b, NUM_TMS - 1
+.nextSlot
+	ld c, b
+	inc c
+	push bc
+	call RandoRandRange ; a = the slot to swap with, from 0 to b
+	pop bc
+	ld hl, sRandoTms
+	ld d, 0
+	ld e, a
+	add hl, de
+	push hl
+	ld hl, sRandoTms
+	ld e, b
+	add hl, de
+	pop de ; de = the drawn slot, hl = slot b
+	ld a, [de]
+	ld c, [hl]
+	ld [hl], a
+	ld a, c
+	ld [de], a
+	dec b
+	jr nz, .nextSlot
+	ret
 
 ; Resets sRandoShuffle to the unshuffled pool, and selects the window tables
 ; for the shuffle that follows: hl = a Lo table, whose Hi table follows it.

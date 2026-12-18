@@ -76,18 +76,23 @@ GetPrizeMenuId:
 	ld a, [wWhichPrizeWindow]
 	cp 2 ; is TM_menu?
 	jr nz, .putMonName
+; PureRGBnote: ADDED: randomizer mode. The prize is handed over through
+; GiveItem, which swaps the TM, so the list names the TM that arrives.
 	ld a, [wPrize1]
 	ld [wNamedObjectIndex], a
+	callfar RandoRemapNamedTm
 	call GetItemName
 	hlcoord 2, 4
 	call PlaceString
 	ld a, [wPrize2]
 	ld [wNamedObjectIndex], a
+	callfar RandoRemapNamedTm
 	call GetItemName
 	hlcoord 2, 6
 	call PlaceString
 	ld a, [wPrize3]
 	ld [wNamedObjectIndex], a
+	callfar RandoRemapNamedTm
 	call GetItemName
 	hlcoord 2, 8
 	call PlaceString
@@ -178,7 +183,14 @@ HandlePrizeChoice:
 	ld a, [wWhichPrizeWindow]
 	cp 2 ; is prize a TM?
 	jr nz, .getMonName
+; PureRGBnote: ADDED: randomizer mode. Name the TM that will arrive, then put
+; the slot's own back: GiveItem swaps it, and would otherwise swap it twice.
+	ld a, [wNamedObjectIndex]
+	push af
+	callfar RandoRemapNamedTm
 	call GetItemName
+	pop af
+	ld [wNamedObjectIndex], a
 	jr .givePrize
 .getMonName
 ; Name the mon the seed will hand over, then

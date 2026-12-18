@@ -43,7 +43,7 @@ Route12Gate2FBrunetteGirlText:
 	text_far_end _GenericPlayerReceivedTextSFX1
 
 .TM39ExplanationText:
-	text_far_end _Route12Gate2FBrunetteGirlTM39ExplanationText
+	text_far_end RandoRoute12GateTmText ; PureRGBnote: CHANGED: randomizer mode
 
 .TM39NoRoomText:
 	text_far_end _Route12Gate2FBrunetteGirlTM39NoRoomText
