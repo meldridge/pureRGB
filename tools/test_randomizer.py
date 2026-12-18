@@ -513,6 +513,31 @@ def legacy_save_test(rom, syms, check):
               bytes(cpu.sram[legacy + 1:end]) == before[legacy + 1:end])
 
 
+def options_default_test(rom, syms, check):
+    """RANDOM starts on, unless options stored in SRAM say otherwise."""
+    opts = syms["wOptions3"][1]
+    src = (ROOT / "constants/ram_constants.asm").read_text()
+    bit = 1 << int(re.search(r"const BIT_RANDOMIZER\s*;\s*(\d+)", src).group(1))
+
+    def boot(cpu):
+        cpu.ram[opts] = 0  # init clears WRAM before this
+        cpu.call(syms, "CopyOptionsFromSRAM")
+        return bool(cpu.ram[opts] & bit)
+
+    cpu = BankedCpu(rom, 1)
+    check("options: blank SRAM starts with RANDOM on", boot(cpu))
+    cpu.ram[opts] = 0
+    cpu.ram[syms["wOptionsInitialized"][1]] = 88  # OPTIONS_INITIALIZED_VALUE, as the menu sets it
+    cpu.call(syms, "CopyOptionsToSRAM")  # title-screen OPTION with no save yet
+    check("options: RANDOM switched off stays off after a reboot", not boot(cpu))
+    cpu = BankedCpu(rom, 1)
+    cpu.ram[opts] = 0
+    name = syms["wPlayerName"][1]
+    cpu.ram[name:name + 2] = b"\x80\x50"  # a save is one with a player name
+    cpu.call(syms, "SaveGameData")
+    check("options: a save made with RANDOM off keeps it off", not boot(cpu))
+
+
 def load_symbols(path):
     syms = {}
     for line in Path(path).read_text().splitlines():
@@ -2000,6 +2025,7 @@ def main():
     save_format_test(rom, syms, check)
     save_lifecycle_test(rom, syms, check)
     legacy_save_test(rom, syms, check)
+    options_default_test(rom, syms, check)
 
     print("\nstarter sets")
     starter_sets_test(rom, syms, 0x12345678, starter_sets[0x12345678], check)

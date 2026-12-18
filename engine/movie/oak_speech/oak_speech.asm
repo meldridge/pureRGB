@@ -339,6 +339,9 @@ CopyOptionsToSRAM::
 	jr SRAMCopyCommon
 
 CopyOptionsFromSRAM::
+	; PureRGBnote: ADDED: randomizer builds start with RANDOM on. Options stored in SRAM replace it.
+	ld hl, wOptions3
+	set BIT_RANDOMIZER, [hl]
 	ld hl, SRAMCopyList
 	ld de, BackupList+1
 	ld a, RAMG_SRAM_ENABLE
