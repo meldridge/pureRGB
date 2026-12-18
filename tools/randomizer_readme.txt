@@ -8,23 +8,31 @@ For PureRed, patch Pokemon Red's English ROM.
 For PureBlue or PureGreen, patch Pokemon Blue's English ROM.
 
 PLAYING
-1. Before starting a new game, open OPTION, go to page 5 and set
-   RANDOM to ON.
-2. Choose NEW GAME. Switch each category ON or OFF, then pick START:
+1. Choose NEW GAME. Switch each category ON or OFF, then pick START:
    WILD      wild Pokemon
-   STATIC    Pokemon you meet in the overworld, such as SNORLAX
+   STATIC    the Pokemon hiding as items in the POWER PLANT. Story
+             battles such as SNORLAX keep theirs.
    GIFTS     gift Pokemon and Game Corner prizes
    TRADES    the Pokemon you receive in in-game trades
-   TRAINERS  trainers' teams, except gym leaders, the ELITE FOUR and the
-             CHAMPION
-   STARTERS  the three starters, and your rival's starter to match
+   TRAINERS  most trainers' teams. Gym leaders, the ELITE FOUR, the
+             CHAMPION, GIOVANNI and PROF.OAK keep theirs, as do teams
+             with special moves.
+   STARTERS  the three starters. Your rival's starter follows yours in
+             every battle, the CHAMPION's included, and PROF.OAK has the
+             one neither of you took.
    B leaves the screen and starts an ordinary game instead.
-3. Enter a seed of up to 8 characters, or leave it blank for a random one.
-   The same seed gives the same game, on the same game version only.
+2. Enter a seed of up to 8 characters, or leave it blank for a random one.
 
-In the start menu, SELECT on your name shows your seed and settings.
-Saves from ordinary Pure RGB load as ordinary games. Saves from earlier
-randomizer test builds won't load: keep the old build for those.
+The same build, settings and seed always give the same game. In the start
+menu, SELECT on your name shows your settings and seed.
+Legendary Pokemon are never randomized, and never appear in place of others.
+The Mew glitch depends on the seed, as the trainers it relies on may change.
+
+RANDOM starts ON. To play ordinary Pure RGB, set RANDOM to OFF on OPTION
+page 5. Saves from ordinary Pure RGB keep their own setting and load as
+ordinary games. Saves from earlier randomizer test builds won't load, and
+are left untouched until you save a new game over them: keep the old build
+to carry on with those.
 
 Downloads: https://github.com/meldridge/pureRGB/releases/latest
 Report randomizer bugs: https://github.com/meldridge/pureRGB/issues
