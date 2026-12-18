@@ -11,6 +11,9 @@
 *.gb
 *.patch
 
+# randomizer release patches, published as GitHub release assets
+releases/*-R*/
+
 # rgbds extras
 *.map
 *.sym
