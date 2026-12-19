@@ -455,8 +455,48 @@ WrongMon2Text:
 Thanks2Text:
 	text_far_end _Thanks2Text
 
+; PureRGBnote: CHANGED: randomizer mode. With TRADES on, the requested species
+; is drawn afresh: it needn't evolve, and a trade done on an older build asked
+; for something else. These follow-ups then name only the Pokemon handed over.
 AfterTrade2Text:
+	text_asm
+	ld hl, AfterTrade2OriginalText
+	ld de, AfterTradeNeutral2Text
+	jr AfterTradeChooseText
+
+AfterTrade2OriginalText:
 	text_far_end _AfterTrade2Text
+
+AfterTradeNeutral2Text:
+	text_far_end _AfterTradeNeutral2Text
+
+AfterTrade3Text:
+	text_asm
+	ld hl, AfterTrade3OriginalText
+	ld de, AfterTradeNeutral3Text
+	; fall through
+
+; hl = the original text, de = the one for TRADES
+AfterTradeChooseText:
+	push hl
+	push de
+	callfar RandoTradesRandomizedFar
+	ld a, e
+	pop de
+	pop hl
+	and a
+	jr z, .print
+	ld h, d
+	ld l, e
+.print
+	rst _PrintText
+	rst TextScriptEnd
+
+AfterTrade3OriginalText:
+	text_far_end _AfterTrade3Text
+
+AfterTradeNeutral3Text:
+	text_far_end _AfterTradeNeutral3Text
 
 WannaTrade3Text:
 	text_far_end _WannaTrade3Text
@@ -484,5 +524,3 @@ WrongMon3Text:
 Thanks3Text:
 	text_far_end _Thanks3Text
 
-AfterTrade3Text:
-	text_far_end _AfterTrade3Text

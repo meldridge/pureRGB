@@ -193,6 +193,23 @@ _AfterTrade3Text::
 	line "doing great!"
 	done
 
+; PureRGBnote: ADDED: randomizer mode. Follow-ups that name only the Pokemon
+; the player received, for when TRADES draws the request afresh.
+_AfterTradeNeutral2Text::
+	text "I hope my old"
+	line "@"
+	text_ram wInGameTradeReceiveMonName
+	text " is"
+	cont "doing well!"
+	done
+
+_AfterTradeNeutral3Text::
+	text "How is my old"
+	line "@"
+	text_ram wInGameTradeReceiveMonName
+	text "?"
+	done
+
 _NothingToCutText::
 	text "There isn't"
 	line "anything to CUT!"
