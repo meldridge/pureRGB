@@ -21,8 +21,12 @@ and fill_order() proves no slot can run out.
 """
 
 import re
+import sys
 from pathlib import Path
 
+# the sibling modules, also when imported as tools.rando_shops
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 from randogen.items import key_items, prices, tm_names  # noqa: F401 (tm_names: tests)
 
 ROOT = Path(__file__).resolve().parent.parent

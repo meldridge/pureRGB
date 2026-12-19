@@ -27,6 +27,9 @@ import re
 import sys
 from pathlib import Path
 
+# the sibling modules, also when imported as tools.generate_species_pool
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 # re-exported: the tests read these through this module
 from randogen.items import item_prices, key_items, parse_item_ids  # noqa: F401
 

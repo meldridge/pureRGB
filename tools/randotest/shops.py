@@ -131,7 +131,19 @@ def shop_menu_test(rom, syms, check):
               game.read("wNumBagItems", len(bag)) == bag and game.read("wPlayerMoney", 3) == cash)
 
 
+def import_test(check):
+    """The generators import as tools.<name> from the repository root, as well
+    as from tools/, where the command line runs them."""
+    import subprocess
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", "from tools import generate_species_pool, rando_shops"],
+        cwd=ROOT, capture_output=True, text=True)
+    check("generators import from the repository root", result.returncode == 0,
+          (result.stderr.strip().splitlines() or [""])[-1])
+
+
 def run(ctx, check):
     print("shops")
+    import_test(check)
     shop_test(ctx.rom, ctx.syms, check)
     shop_menu_test(ctx.rom, ctx.syms, check)
