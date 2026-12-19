@@ -244,6 +244,78 @@ def test_brock_win_as_with_trainers_off(rom_path: Path, base_sram: bytes) -> Non
             f"{field} after a themed win {themed[field]!r}, after the original {original[field]!r}")
 
 
+def _win_battle(emu: Emulator, turns: int = 40) -> None:
+    """Win the battle with Earthquake, or Thunderbolt against Flying types
+    (moves 0 and 1)."""
+    flying = parse_asm_constants("constants/type_constants.asm")["FLYING"]
+    for _ in range(turns):
+        if emu.read_u8("wIsInBattle") == 0:
+            return
+        types = emu.read_block("wEnemyMonType", 2)
+        try:
+            _use_move(emu, 1 if flying in types else 0)
+        except TimeoutError:
+            emu.press(Button.A, hold=4, gap=12)
+    assert emu.read_u8("wIsInBattle") == 0, "the battle never ended"
+
+
+def _battle_party(emu: Emulator) -> list[int]:
+    return list(emu.read_block("wEnemyPartySpecies", emu.read_u8("wEnemyPartyCount")))
+
+
+def test_champion_then_arena(rom_path: Path, base_sram: bytes) -> None:
+    """The Champion fields his themed team; after beating him, the Hall of
+    Fame and a reload of the save it writes, the Arena's first challenger
+    fields exactly what R3 does (TRAINERS on or off)."""
+    from randotest.harness import load_symbols
+    from randotest.rosters import Rosters, fight
+    rom = Path(rom_path).read_bytes()
+    r = Rosters(rom, load_symbols(Path(rom_path).with_suffix(".sym")))
+    cls_of = {v: k for k, v in r.opp.items()}
+
+    def party(f, state):
+        return [sp for sp, _, _, _ in r.mons(r.run(f, state, "ABCD")[0])]
+
+    # player took Bulbasaur (STARTER3) and the rival Charmander: his party 1,
+    # themed for seed ABCD (party 2 draws the option that keeps his team)
+    champion = fight("CHAMPIONS_ROOM", "RIVAL3", 1, 0, 3, 1)
+    with Emulator(rom_path) as emu:
+        boot_continue(emu, base_sram)
+        _strong_mon(emu, ("EARTHQUAKE", "THUNDERBOLT"))
+        emu.write_u8("wPlayerStarter", species_id("BULBASAUR"))
+        emu.write_u8("wRivalStarter", species_id("CHARMANDER"))
+        emu.write_u8("wRepelRemainingSteps", 200)
+        # what Agatha's room sets on the way out: the rival walks up and talks
+        emu.write_u8("wChampionsRoomCurScript", 1)  # SCRIPT_CHAMPIONSROOM_PLAYER_ENTERS
+        emu.warp_to(map_id("CHAMPIONS_ROOM"), warp_id=0)
+        emu.press_until(
+            Button.A,
+            lambda e: e.read_u8("wIsInBattle") == 2 and e.read_u8("wEnemyMonSpecies") != 0,
+            max_presses=120, hold=6, gap=14, desc="the Champion sends out his first mon",
+        )
+        assert emu.read_u8("wTrainerNo") == 1
+        want = party(champion, "on")
+        assert _battle_party(emu) == want, f"Champion fields {_battle_party(emu)}, harness says {want}"
+        assert want != party(champion, "no TRAINERS"), "seed ABCD's Champion should be themed"
+        _win_battle(emu)
+
+        # Oak, the Hall of Fame (which saves) and the credits, to the title
+        for _ in range(1500):
+            if "CONTINUE" in emu.screen_text():
+                break
+            emu.press(Button.A, hold=4, gap=12)
+        assert "CONTINUE" in emu.screen_text(), "never got back to the title after the credits"
+        after_hof = emu.read_sram()
+
+    with Emulator(rom_path) as emu:
+        _enter_battle(emu, after_hof, "CHAMP_ARENA", ("EARTHQUAKE", "THUNDERBOLT"), (8, 6, Button.UP))
+        arena = fight("CHAMP_ARENA", cls_of[emu.read_u8("wCurOpponent")], emu.read_u8("wTrainerNo"),
+                      emu.read_u8("wGymLeaderNo"), 3, 1)
+        want = party(arena, "on")
+        assert want == party(arena, "no TRAINERS"), f"harness: Arena {arena} isn't as R3 builds it"
+        assert _battle_party(emu) == want, f"Arena {arena} fields {_battle_party(emu)}, harness says {want}"
+
+
 # Saves from each release, as test_save_compat builds them, continued into
 # Brock's fight: (name, seed, flags, format, extension, rosters state). The
 # harness state is the one whose teams these settings give: teams follow
@@ -279,4 +351,5 @@ TESTS = [
     test_brock_themed_team_and_pp,
     test_lance_themed_team_and_pp,
     test_brock_win_as_with_trainers_off,
+    test_champion_then_arena,
 ] + [_save_copy_test(*copy) for copy in SAVE_COPIES]
