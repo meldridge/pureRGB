@@ -367,9 +367,116 @@ def prototype_test(r, check):
            all(varies(k, range(1, 5)) for k in champion))
 
 
+def generator_test(check):
+    """tools/randogen/rosters.py passes as written, and refuses an upstream
+    change it hasn't reviewed or data the ROM can't use."""
+    import copy
+    from randogen import rosters as source
+    check("roster source: no problems", not source.check(), "; ".join(source.check()))
+    parties = source.PARTIES.read_text()
+    pewter_objects, pewter_script = source.map_sources()["pewtergym"]
+    base = copy.deepcopy(source.ENCOUNTERS)
+
+    def edited(change):
+        encounters = copy.deepcopy(base)
+        change(encounters)
+        return encounters
+
+    def by_name(encounters, name):
+        return next(e for e in encounters if e["name"] == name)
+
+    def lance_moves(moves):
+        def change(encounters):
+            by_name(encounters, "Lance")["options"][0] = {
+                "slots": (None, None, None, "VICTREEBEL", None, None), "moves": {3: moves}}
+        return change
+
+    arena_lance = source.parse_parties()[("LANCE", 2)].items
+    cases = [
+        ("a renumbered trainer",
+         {"parties_text": parties.replace("; Pewter Gym\n\tdb 11, DIGLETT, SANDSHREW, 0\n", "; Pewter Gym\n", 1)},
+         "PEWTER_GYM JR_TRAINER_M 1: the party is now"),
+        ("a changed party length",
+         {"parties_text": parties.replace("$FF, 12, GEODUDE, 14, ONIX, 0", "$FF, 12, GEODUDE, 14, ONIX, 14, RHYHORN, 0", 1)},
+         "PEWTER_GYM BROCK 1: the party is now"),
+        ("a new Gym trainer",
+         {"objects": {"pewtergym": (pewter_objects + "\tobject_event 1, 1, SPRITE_X, STAY, DOWN, T, OPP_LASS, 9\n",
+                                    pewter_script)}},
+         "PEWTER_GYM: trainers with no encounter"),
+        ("an id used twice",
+         {"encounters": edited(lambda e: by_name(e, "Brock").update(id=1))}, "id reused"),
+        ("more options than a byte holds",
+         {"encounters": edited(lambda e: by_name(e, "Brock").update(options=[("GEODUDE", "ONIX")] * 256))},
+         "256 options, not 1-255"),
+        ("an Arena party",
+         {"encounters": edited(lambda e: by_name(e, "Lance")["keys"].append(("CHAMP_ARENA", "LANCE", 2, arena_lance)))},
+         "outside CUSTOM_PARTY_KEYS"),
+        ("a species with no damaging move",
+         {"encounters": edited(lambda e: by_name(e, "Pewter Gym trainer")["options"].append(("DITTO", "GEODUDE")))},
+         "DITTO has no damaging move"),
+        ("authored moves it can't learn",
+         {"encounters": edited(lance_moves(("RAZOR_LEAF", "THUNDERBOLT", "NO_MOVE", "NO_MOVE")))},
+         "VICTREEBEL can't learn ['THUNDERBOLT']"),
+        ("authored moves with a gap",
+         {"encounters": edited(lance_moves(("RAZOR_LEAF", "NO_MOVE", "SLAM", "NO_MOVE")))},
+         "authored moves must be 1-4 known moves"),
+    ]
+    for label, args, expected in cases:
+        problems = source.check(**args)
+        check(f"roster source refuses {label}", any(expected in p for p in problems),
+              "; ".join(problems) or "no problems")
+    check("roster source accepts learnable authored moves",
+          not source.check(encounters=edited(lance_moves(("RAZOR_LEAF", "EGG_BOMB", "SLUDGE", "NO_MOVE")))))
+
+
+def authored_moves_test(r, check):
+    """The ROM writes a lineup's authored moves, though no lineup has any yet:
+    Lance's fight runs with sRandoRoster pointed at one made up in spare SRAM,
+    Charizard in slot 2 with its own moves, Victreebel in slot 4 authored."""
+    import generate_species_pool as gen
+    from randogen.rosters_survey import moves_at
+    move = {name: int(n, 16) for name, n in re.findall(
+        r"^\s*const (\w+)\s*;\s*([0-9a-fA-F]+)",
+        (ROOT / "constants/move_constants.asm").read_text(), re.M)}
+    authored = ("RAZOR_LEAF", "EGG_BOMB", "SLUDGE", "NO_MOVE")
+    s = r.syms
+    lance = fight("LANCES_ROOM", "LANCE", 1, 12)
+    ordinary = r.mons(r.run(lance, "ordinary")[0])
+    lineup = (bytes([6, 0, r.index["CHARIZARD"], 0, r.index["VICTREEBEL"], 0, 0, 0b001000])
+              + bytes(move[m] for m in authored))
+    at = s["sRandoScratchEnd"][1] + 0x10
+    cpu = Cpu(r.rom, s["ReadTrainer"][0])
+    cpu.ram[:] = r.template("on").ram
+    r.setup(cpu, lance)
+    cpu.pc = s["ReadTrainer"][1]
+    cpu.push(0xF000)
+    planted = False
+    while cpu.pc != 0xF000:
+        if not planted and (cpu.bank, cpu.pc) == s["RandoRemapPartySpecies"]:
+            cpu.ram[at:at + len(lineup)] = lineup
+            cpu.ram[s["sRandoRoster"][1]:s["sRandoRoster"][1] + 2] = bytes([at & 0xFF, at >> 8])
+            planted = True
+        cpu.step()
+    mons = r.mons(r.party(cpu))
+    files = gen.parse_base_stat_files()
+    natural = moves_at(gen.parse_level1_moves(files).get("CHARIZARD", []),
+                       gen.parse_learnsets()["CHARIZARD"], mons[1][1])
+    check("rosters: the planted lineup was used",
+          planted and [r.name.get(m[0]) for m in mons][1:4:2] == ["CHARIZARD", "VICTREEBEL"],
+          r.describe(r.party(cpu)))
+    check("rosters: an authored slot gets the lineup's moves",
+          mons[3][3] == tuple(move[m] for m in authored), f"{mons[3][3]}")
+    check("rosters: a changed slot without authored moves gets its own",
+          mons[1][3] == tuple(move[m] for m in natural + ["NO_MOVE"] * (4 - len(natural))),
+          f"{mons[1][3]} vs {natural}")
+    check("rosters: kept slots keep the party's custom moves",
+          all(mons[i][3] == ordinary[i][3] for i in (0, 2, 4, 5)))
+
+
 def run(ctx, check):
     print("rosters")
     inventory_test(check)
+    generator_test(check)
     if not FIXTURE.exists():
         check("rosters: the R3 fixture exists", False, f"freeze {FIXTURE.name} from the R3 ROM")
         return
@@ -378,6 +485,7 @@ def run(ctx, check):
     baseline_test(r, fixture, check)
     leak_test(r, fixture, check)
     prototype_test(r, check)
+    authored_moves_test(r, check)
     print(f"  {len(PENDING)} R4 expectations pending")
 
 

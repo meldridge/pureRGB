@@ -25,76 +25,75 @@ RandoRosterEncounters:
 	dw RandoRosterOptions4
 	db 1 ; Champion
 	assert_table_length 5
-DEF RANDO_NUM_ROSTER_ENCOUNTERS EQU 5
 
 RandoRosterOptions1: ; Pewter Gym trainer
 	db 3
-	dw RandoRoster1_0
-	dw RandoRoster1_1
-	dw RandoRoster1_2
+	dw RandoRosterLineup0
+	dw RandoRosterLineup1
+	dw RandoRosterLineup2
 RandoRosterOptions2: ; Brock
 	db 4
-	dw RandoRoster2_0
-	dw RandoRoster2_1
-	dw RandoRoster2_2
-	dw RandoRoster2_3
+	dw RandoRosterLineup3
+	dw RandoRosterLineup4
+	dw RandoRosterLineup5
+	dw RandoRosterLineup6
 RandoRosterOptions3: ; Lance
 	db 3
-	dw RandoRoster3_0
-	dw RandoRoster3_1
-	dw RandoRoster3_2
+	dw RandoRosterLineup7
+	dw RandoRosterLineup8
+	dw RandoRosterLineup9
 RandoRosterOptions4: ; Champion
 	db 5
-	dw RandoRoster4_0
-	dw RandoRoster4_1
-	dw RandoRoster4_2
-	dw RandoRoster4_3
-	dw RandoRoster4_4
+	dw RandoRosterLineup10
+	dw RandoRosterLineup11
+	dw RandoRosterLineup12
+	dw RandoRosterLineup13
+	dw RandoRosterLineup14
 
 ; a lineup: slot count, a species per slot (0 keeps the party's own), a
 ; mask of slots with authored moves, then four moves for each of those
-RandoRoster1_0:
+RandoRosterLineup0: ; Pewter Gym trainer
 	db 2, GEODUDE, RHYHORN
 	db %000000
-RandoRoster1_1:
+RandoRosterLineup1: ; Pewter Gym trainer
 	db 2, OMANYTE, GEODUDE
 	db %000000
-RandoRoster1_2:
+RandoRosterLineup2: ; Pewter Gym trainer
 	db 2, RHYHORN, OMANYTE
 	db %000000
-RandoRoster2_0:
+RandoRosterLineup3: ; Brock
 	db 2, GEODUDE, ONIX
 	db %000000
-RandoRoster2_1:
+RandoRosterLineup4: ; Brock
 	db 2, KABUTO, ONIX
 	db %000000
-RandoRoster2_2:
+RandoRosterLineup5: ; Brock
 	db 2, RHYHORN, ONIX
 	db %000000
-RandoRoster2_3:
+RandoRosterLineup6: ; Brock
 	db 2, OMANYTE, ONIX
 	db %000000
-RandoRoster3_0:
+RandoRosterLineup7: ; Lance
 	db 6, 0, 0, 0, VICTREEBEL, 0, 0
 	db %000000
-RandoRoster3_1:
+RandoRosterLineup8: ; Lance
 	db 6, VICTREEBEL, SEADRA, CHARIZARD, DRAGONAIR, GYARADOS, 0
 	db %000000
-RandoRoster3_2:
+RandoRosterLineup9: ; Lance
 	db 6, AERODACTYL, VICTREEBEL, DRAGONAIR, SEADRA, CHARIZARD, 0
 	db %000000
-RandoRoster4_0:
+RandoRosterLineup10: ; Champion
 	db 6, 0, ALAKAZAM, RHYDON, EXEGGUTOR, SNORLAX, 0
 	db %000000
-RandoRoster4_1:
+RandoRosterLineup11: ; Champion
 	db 6, 0, ALAKAZAM, RHYDON, TAUROS, GENGAR, 0
 	db %000000
-RandoRoster4_2:
+RandoRosterLineup12: ; Champion
 	db 6, 0, ALAKAZAM, KINGLER, RHYDON, GYARADOS, 0
 	db %000000
-RandoRoster4_3:
+RandoRosterLineup13: ; Champion
 	db 6, 0, JOLTEON, MACHAMP, LAPRAS, ARCANINE, 0
 	db %000000
-RandoRoster4_4:
+RandoRosterLineup14: ; Champion
 	db 6, 0, STARMIE, NIDOKING, GENGAR, TAUROS, 0
 	db %000000
