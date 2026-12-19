@@ -45,15 +45,44 @@ def trade_request_test(rom, syms, check):
     tables = gen.parse_wild_tables()
     pools = [sorted(names[s] for s in gen.gate_sources(tables, maps, []))
              for _, maps in gen.TRADE_REQUEST_SOURCES]
-    # the pools as the ROM holds them, in the generator's order
     table = rom_offset(syms, "RandoTradeRequestPools")
     bank = syms["RandoTradeRequestPools"][0]
-    rom_pools = []
-    for k in range(len(trades)):
-        at = bank * 0x4000 + int.from_bytes(rom[table + 3 * k:table + 3 * k + 2], "little") - 0x4000
-        rom_pools.append(list(rom[at:at + rom[table + 3 * k + 2]]))
-    check("trade requests: a pool per trade, as generated",
-          len(pools) == len(trades) and sorted(map(sorted, rom_pools)) == sorted(pools))
+
+    def pools_in(image):
+        """Each trade's pool as a ROM image holds it, by trade index."""
+        found = []
+        for k in range(len(trades)):
+            entry = table + 3 * k
+            at = bank * 0x4000 + int.from_bytes(image[entry:entry + 2], "little") - 0x4000
+            found.append(list(image[at:at + image[entry + 2]]))
+        return found
+
+    def misplaced(image):
+        return [k for k, pool in enumerate(pools_in(image)) if sorted(pool) != pools[k]]
+
+    rom_pools = pools_in(rom)
+    # which map's script starts each trade, read from the scripts themselves
+    consts = re.findall(r"^\s*const (TRADE_FOR_\w+)",
+                        (ROOT / "constants/script_constants.asm").read_text(), re.M)
+    owners = {}
+    for path in (ROOT / "scripts").glob("*.asm"):
+        # trade 0 is loaded as "xor a ; TRADE_FOR_TERRY"
+        for name in re.findall(r"(?:ld a, |xor a ; )(TRADE_FOR_\w+)", path.read_text()):
+            owners.setdefault(consts.index(name), set()).add(path.stem)
+    check("trade requests: each pool is listed for the trader whose script starts that trade",
+          len(pools) == len(trades) == len(consts) and
+          all(owners.get(k) == {trader} for k, (trader, _) in enumerate(gen.TRADE_REQUEST_SOURCES)),
+          f"{owners}")
+    check("trade requests: each trade's pool in the ROM is the one generated for it",
+          not misplaced(rom), f"trades {misplaced(rom)}")
+    # and that check notices two distinct pools swapped
+    k, j = next((k, j) for k in range(len(pools)) for j in range(k + 1, len(pools))
+                if pools[k] != pools[j])
+    swapped = bytearray(rom)
+    swapped[table + 3 * k:table + 3 * k + 3], swapped[table + 3 * j:table + 3 * j + 3] = (
+        rom[table + 3 * j:table + 3 * j + 3], rom[table + 3 * k:table + 3 * k + 3])
+    check("trade requests: a ROM with two pools swapped fails that check",
+          misplaced(swapped) == [k, j], f"{misplaced(swapped)}")
     wild_bit = 1 << RANDO_FLAG_BITS["RANDO_WILD"]
     trades_bit = 1 << RANDO_FLAG_BITS["RANDO_TRADES"]
     starters_bit = 1 << RANDO_FLAG_BITS["RANDO_STARTERS"]
