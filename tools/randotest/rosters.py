@@ -429,6 +429,69 @@ def generator_test(check):
           not source.check(encounters=edited(lance_moves(("RAZOR_LEAF", "EGG_BOMB", "SLUDGE", "NO_MOVE")))))
 
 
+def themed_test(r, check):
+    """Every target fight, TRAINERS on, over the variety seeds: it fields one
+    of its encounter's options (the starter slots aside), keeps the party's
+    levels and palettes, has no species twice, still gets its leader's or
+    class's special move, and varies between seeds."""
+    from randogen import rosters as source
+    parties = source.parse_parties()
+    lone, team = source.parse_special_moves()
+    move = {name: int(n, 16) for name, n in re.findall(
+        r"^\s*const (\w+)\s*;\s*([0-9a-fA-F]+)",
+        (ROOT / "constants/move_constants.asm").read_text(), re.M)}
+    fights = {key(f): f for f in targets()}
+    encounter = {f"{m}:{c}:{n}": enc for enc in source.ENCOUNTERS for m, c, n, _ in enc["keys"]}
+    check("rosters: every target fight has an encounter, and nothing else does",
+          set(encounter) == set(fights), f"{sorted(set(encounter) ^ set(fights))}")
+    problems = {"option": [], "shape": [], "twice": [], "moves": [], "variety": []}
+    for k, f in fights.items():
+        enc = encounter.get(k)
+        if enc is None:
+            continue
+        own = [sp for _, sp in parties[(f["class"], f["party"])].mons]
+        allowed = []
+        for o in map(source.option, enc["options"]):
+            allowed.append([sp or orig for sp, orig in zip(o["slots"], own)])
+        ordinary = r.mons(r.run(f, "ordinary")[0])
+        seen = set()
+        for seed in VARIETY_SEEDS:
+            mons = r.mons(r.run(f, "on", seed)[0])
+            names = [r.name.get(sp) for sp, _, _, _ in mons]
+            # the starter slot (the rival's last, Oak's fifth) follows STARTERS
+            starter = {"rival": len(own) - 1, "oak": 4}.get(enc.get("starter"))
+            fixed = [i for i in range(len(own)) if i != starter]
+            if not any(all(names[i] == a[i] for i in fixed) for a in allowed):
+                problems["option"].append(f"{k} {seed}: {names}")
+            if [(lv, fl) for _, lv, fl, _ in mons] != [(lv, fl) for _, lv, fl, _ in ordinary]:
+                problems["shape"].append(f"{k} {seed}")
+            if len(set(names)) != len(names):
+                problems["twice"].append(f"{k} {seed}: {names}")
+            party = parties[(f["class"], f["party"])]
+            if party.form in ("$FF", "$FE"):
+                if 1 <= f["leader"] <= len(lone):
+                    slot, index, m = lone[f["leader"] - 1]
+                elif f["class"] in team:
+                    slot, index, m = 5, 1, team[f["class"]]
+                else:
+                    slot = None
+                if slot is not None and mons[slot][3][index] != move[m]:
+                    problems["moves"].append(f"{k} {seed}: slot {slot + 1} lacks {m}")
+            seen.add(tuple(names))
+        if len(enc["options"]) > 1 and len(seen) < 2:
+            problems["variety"].append(k)
+    check("rosters: every themed fight fields one of its options", not problems["option"],
+          "; ".join(problems["option"][:5]))
+    check("rosters: every themed fight keeps its levels and palettes", not problems["shape"],
+          "; ".join(problems["shape"][:5]))
+    check("rosters: no themed fight fields a species twice", not problems["twice"],
+          "; ".join(problems["twice"][:5]))
+    check("rosters: leaders' and Agatha's special moves still land", not problems["moves"],
+          "; ".join(problems["moves"][:5]))
+    check("rosters: every themed fight varies over the variety seeds", not problems["variety"],
+          f"{problems['variety']}")
+
+
 def authored_moves_test(r, check):
     """The ROM writes a lineup's authored moves, though no lineup has any yet:
     Lance's fight runs with sRandoRoster pointed at one made up in spare SRAM,
@@ -485,6 +548,7 @@ def run(ctx, check):
     baseline_test(r, fixture, check)
     leak_test(r, fixture, check)
     prototype_test(r, check)
+    themed_test(r, check)
     authored_moves_test(r, check)
     print(f"  {len(PENDING)} R4 expectations pending")
 

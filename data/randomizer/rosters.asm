@@ -9,6 +9,62 @@ RandoRosterKeys:
 	db CHAMPIONS_ROOM, RIVAL3, 1, 4
 	db CHAMPIONS_ROOM, RIVAL3, 2, 4
 	db CHAMPIONS_ROOM, RIVAL3, 3, 4
+	db CERULEAN_GYM, JR_TRAINER_F, 1, 5
+	db CERULEAN_GYM, SWIMMER, 1, 6
+	db CERULEAN_GYM, MISTY, 1, 7
+	db VERMILION_GYM, ROCKER, 1, 8
+	db VERMILION_GYM, SOLDIER, 1, 9
+	db VERMILION_GYM, SOLDIER, 2, 10
+	db VERMILION_GYM, LT_SURGE, 1, 11
+	db CELADON_GYM, LASS, 17, 12
+	db CELADON_GYM, LASS, 18, 13
+	db CELADON_GYM, BEAUTY, 1, 14
+	db CELADON_GYM, BEAUTY, 2, 15
+	db CELADON_GYM, BEAUTY, 3, 16
+	db CELADON_GYM, JR_TRAINER_F, 11, 17
+	db CELADON_GYM, COOLTRAINER_F, 1, 18
+	db CELADON_GYM, ERIKA, 1, 19
+	db FUCHSIA_GYM, JUGGLER, 3, 20
+	db FUCHSIA_GYM, JUGGLER, 4, 21
+	db FUCHSIA_GYM, JUGGLER, 7, 22
+	db FUCHSIA_GYM, JUGGLER, 8, 23
+	db FUCHSIA_GYM, TAMER, 1, 24
+	db FUCHSIA_GYM, TAMER, 2, 25
+	db FUCHSIA_GYM, KOGA, 1, 26
+	db SAFFRON_GYM, CHANNELER, 22, 27
+	db SAFFRON_GYM, CHANNELER, 23, 28
+	db SAFFRON_GYM, CHANNELER, 24, 29
+	db SAFFRON_GYM, PSYCHIC_TR, 1, 30
+	db SAFFRON_GYM, PSYCHIC_TR, 2, 31
+	db SAFFRON_GYM, PSYCHIC_TR, 3, 32
+	db SAFFRON_GYM, PSYCHIC_TR, 4, 33
+	db SAFFRON_GYM, SABRINA, 1, 34
+	db CINNABAR_GYM, SUPER_NERD, 9, 35
+	db CINNABAR_GYM, SUPER_NERD, 10, 36
+	db CINNABAR_GYM, BURGLAR, 4, 37
+	db CINNABAR_GYM, BURGLAR, 5, 38
+	db CINNABAR_GYM, BURGLAR, 6, 39
+	db CINNABAR_GYM, FIREFIGHTER, 1, 40
+	db CINNABAR_GYM, FIREFIGHTER, 2, 41
+	db CINNABAR_GYM, BLAINE, 1, 42
+	db VIRIDIAN_GYM, COOLTRAINER_M, 1, 43
+	db VIRIDIAN_GYM, COOLTRAINER_M, 9, 44
+	db VIRIDIAN_GYM, COOLTRAINER_M, 10, 45
+	db VIRIDIAN_GYM, BLACKBELT, 6, 46
+	db VIRIDIAN_GYM, BLACKBELT, 7, 47
+	db VIRIDIAN_GYM, BLACKBELT, 8, 48
+	db VIRIDIAN_GYM, TAMER, 3, 49
+	db VIRIDIAN_GYM, TAMER, 4, 50
+	db VIRIDIAN_GYM, GIOVANNI, 3, 51
+	db LORELEIS_ROOM, LORELEI, 1, 52
+	db BRUNOS_ROOM, BRUNO, 1, 53
+	db AGATHAS_ROOM, AGATHA, 1, 54
+	db ROCKET_HIDEOUT_B4F, GIOVANNI, 1, 55
+	db SILPH_CO_11F, GIOVANNI, 2, 56
+	db CERULEAN_CAVE_2F, PROF_OAK, 1, 57
+	db CERULEAN_CAVE_2F, PROF_OAK, 2, 57
+	db CERULEAN_CAVE_2F, PROF_OAK, 3, 57
+	db SECRET_LAB, CHIEF, 1, 58
 	db $FF
 
 ; by encounter id: its options and whose starter it holds (1 rival, 2 Oak)
@@ -24,7 +80,115 @@ RandoRosterEncounters:
 	db 0 ; Lance
 	dw RandoRosterOptions4
 	db 1 ; Champion
-	assert_table_length 5
+	dw RandoRosterOptions5
+	db 0 ; Cerulean Gym Jr. Trainer
+	dw RandoRosterOptions6
+	db 0 ; Cerulean Gym Swimmer
+	dw RandoRosterOptions7
+	db 0 ; Misty
+	dw RandoRosterOptions8
+	db 0 ; Vermilion Gym Rocker
+	dw RandoRosterOptions9
+	db 0 ; Vermilion Gym Soldier 1
+	dw RandoRosterOptions10
+	db 0 ; Vermilion Gym Soldier 2
+	dw RandoRosterOptions11
+	db 0 ; Lt. Surge
+	dw RandoRosterOptions12
+	db 0 ; Celadon Gym Lass 17
+	dw RandoRosterOptions13
+	db 0 ; Celadon Gym Lass 18
+	dw RandoRosterOptions14
+	db 0 ; Celadon Gym Beauty 1
+	dw RandoRosterOptions15
+	db 0 ; Celadon Gym Beauty 2
+	dw RandoRosterOptions16
+	db 0 ; Celadon Gym Beauty 3
+	dw RandoRosterOptions17
+	db 0 ; Celadon Gym Jr. Trainer
+	dw RandoRosterOptions18
+	db 0 ; Celadon Gym Cooltrainer
+	dw RandoRosterOptions19
+	db 0 ; Erika
+	dw RandoRosterOptions20
+	db 0 ; Fuchsia Gym Juggler 3
+	dw RandoRosterOptions21
+	db 0 ; Fuchsia Gym Juggler 4
+	dw RandoRosterOptions22
+	db 0 ; Fuchsia Gym Juggler 7
+	dw RandoRosterOptions23
+	db 0 ; Fuchsia Gym Juggler 8
+	dw RandoRosterOptions24
+	db 0 ; Fuchsia Gym Tamer 1
+	dw RandoRosterOptions25
+	db 0 ; Fuchsia Gym Tamer 2
+	dw RandoRosterOptions26
+	db 0 ; Koga
+	dw RandoRosterOptions27
+	db 0 ; Saffron Gym Channeler 22
+	dw RandoRosterOptions28
+	db 0 ; Saffron Gym Channeler 23
+	dw RandoRosterOptions29
+	db 0 ; Saffron Gym Channeler 24
+	dw RandoRosterOptions30
+	db 0 ; Saffron Gym Psychic 1
+	dw RandoRosterOptions31
+	db 0 ; Saffron Gym Psychic 2
+	dw RandoRosterOptions32
+	db 0 ; Saffron Gym Psychic 3
+	dw RandoRosterOptions33
+	db 0 ; Saffron Gym Psychic 4
+	dw RandoRosterOptions34
+	db 0 ; Sabrina
+	dw RandoRosterOptions35
+	db 0 ; Cinnabar Gym Super Nerd 9
+	dw RandoRosterOptions36
+	db 0 ; Cinnabar Gym Super Nerd 10
+	dw RandoRosterOptions37
+	db 0 ; Cinnabar Gym Burglar 4
+	dw RandoRosterOptions38
+	db 0 ; Cinnabar Gym Burglar 5
+	dw RandoRosterOptions39
+	db 0 ; Cinnabar Gym Burglar 6
+	dw RandoRosterOptions40
+	db 0 ; Cinnabar Gym Firefighter 1
+	dw RandoRosterOptions41
+	db 0 ; Cinnabar Gym Firefighter 2
+	dw RandoRosterOptions42
+	db 0 ; Blaine
+	dw RandoRosterOptions43
+	db 0 ; Viridian Gym Cooltrainer 1
+	dw RandoRosterOptions44
+	db 0 ; Viridian Gym Cooltrainer 9
+	dw RandoRosterOptions45
+	db 0 ; Viridian Gym Cooltrainer 10
+	dw RandoRosterOptions46
+	db 0 ; Viridian Gym Blackbelt 6
+	dw RandoRosterOptions47
+	db 0 ; Viridian Gym Blackbelt 7
+	dw RandoRosterOptions48
+	db 0 ; Viridian Gym Blackbelt 8
+	dw RandoRosterOptions49
+	db 0 ; Viridian Gym Tamer 3
+	dw RandoRosterOptions50
+	db 0 ; Viridian Gym Tamer 4
+	dw RandoRosterOptions51
+	db 0 ; Giovanni (Gym)
+	dw RandoRosterOptions52
+	db 0 ; Lorelei
+	dw RandoRosterOptions53
+	db 0 ; Bruno
+	dw RandoRosterOptions54
+	db 0 ; Agatha
+	dw RandoRosterOptions55
+	db 0 ; Giovanni (Hideout)
+	dw RandoRosterOptions56
+	db 0 ; Giovanni (Silph Co.)
+	dw RandoRosterOptions57
+	db 2 ; Prof. Oak
+	dw RandoRosterOptions58
+	db 0 ; Secret Lab Chief
+	assert_table_length 59
 
 RandoRosterOptions1: ; Pewter Gym trainer
 	db 3
@@ -49,6 +213,282 @@ RandoRosterOptions4: ; Champion
 	dw RandoRosterLineup12
 	dw RandoRosterLineup13
 	dw RandoRosterLineup14
+RandoRosterOptions5: ; Cerulean Gym Jr. Trainer
+	db 4
+	dw RandoRosterLineup15
+	dw RandoRosterLineup16
+	dw RandoRosterLineup17
+	dw RandoRosterLineup18
+RandoRosterOptions6: ; Cerulean Gym Swimmer
+	db 3
+	dw RandoRosterLineup19
+	dw RandoRosterLineup20
+	dw RandoRosterLineup21
+RandoRosterOptions7: ; Misty
+	db 3
+	dw RandoRosterLineup22
+	dw RandoRosterLineup23
+	dw RandoRosterLineup24
+RandoRosterOptions8: ; Vermilion Gym Rocker
+	db 3
+	dw RandoRosterLineup25
+	dw RandoRosterLineup26
+	dw RandoRosterLineup27
+RandoRosterOptions9: ; Vermilion Gym Soldier 1
+	db 3
+	dw RandoRosterLineup28
+	dw RandoRosterLineup29
+	dw RandoRosterLineup30
+RandoRosterOptions10: ; Vermilion Gym Soldier 2
+	db 3
+	dw RandoRosterLineup31
+	dw RandoRosterLineup32
+	dw RandoRosterLineup33
+RandoRosterOptions11: ; Lt. Surge
+	db 4
+	dw RandoRosterLineup34
+	dw RandoRosterLineup35
+	dw RandoRosterLineup36
+	dw RandoRosterLineup37
+RandoRosterOptions12: ; Celadon Gym Lass 17
+	db 3
+	dw RandoRosterLineup38
+	dw RandoRosterLineup39
+	dw RandoRosterLineup40
+RandoRosterOptions13: ; Celadon Gym Lass 18
+	db 3
+	dw RandoRosterLineup41
+	dw RandoRosterLineup42
+	dw RandoRosterLineup43
+RandoRosterOptions14: ; Celadon Gym Beauty 1
+	db 3
+	dw RandoRosterLineup44
+	dw RandoRosterLineup45
+	dw RandoRosterLineup46
+RandoRosterOptions15: ; Celadon Gym Beauty 2
+	db 3
+	dw RandoRosterLineup47
+	dw RandoRosterLineup48
+	dw RandoRosterLineup49
+RandoRosterOptions16: ; Celadon Gym Beauty 3
+	db 3
+	dw RandoRosterLineup50
+	dw RandoRosterLineup51
+	dw RandoRosterLineup52
+RandoRosterOptions17: ; Celadon Gym Jr. Trainer
+	db 3
+	dw RandoRosterLineup53
+	dw RandoRosterLineup54
+	dw RandoRosterLineup55
+RandoRosterOptions18: ; Celadon Gym Cooltrainer
+	db 3
+	dw RandoRosterLineup56
+	dw RandoRosterLineup57
+	dw RandoRosterLineup58
+RandoRosterOptions19: ; Erika
+	db 4
+	dw RandoRosterLineup59
+	dw RandoRosterLineup60
+	dw RandoRosterLineup61
+	dw RandoRosterLineup62
+RandoRosterOptions20: ; Fuchsia Gym Juggler 3
+	db 3
+	dw RandoRosterLineup63
+	dw RandoRosterLineup64
+	dw RandoRosterLineup65
+RandoRosterOptions21: ; Fuchsia Gym Juggler 4
+	db 3
+	dw RandoRosterLineup66
+	dw RandoRosterLineup67
+	dw RandoRosterLineup68
+RandoRosterOptions22: ; Fuchsia Gym Juggler 7
+	db 4
+	dw RandoRosterLineup69
+	dw RandoRosterLineup70
+	dw RandoRosterLineup71
+	dw RandoRosterLineup72
+RandoRosterOptions23: ; Fuchsia Gym Juggler 8
+	db 3
+	dw RandoRosterLineup73
+	dw RandoRosterLineup74
+	dw RandoRosterLineup75
+RandoRosterOptions24: ; Fuchsia Gym Tamer 1
+	db 3
+	dw RandoRosterLineup76
+	dw RandoRosterLineup77
+	dw RandoRosterLineup78
+RandoRosterOptions25: ; Fuchsia Gym Tamer 2
+	db 3
+	dw RandoRosterLineup79
+	dw RandoRosterLineup80
+	dw RandoRosterLineup81
+RandoRosterOptions26: ; Koga
+	db 4
+	dw RandoRosterLineup82
+	dw RandoRosterLineup83
+	dw RandoRosterLineup84
+	dw RandoRosterLineup85
+RandoRosterOptions27: ; Saffron Gym Channeler 22
+	db 3
+	dw RandoRosterLineup86
+	dw RandoRosterLineup87
+	dw RandoRosterLineup88
+RandoRosterOptions28: ; Saffron Gym Channeler 23
+	db 3
+	dw RandoRosterLineup89
+	dw RandoRosterLineup90
+	dw RandoRosterLineup91
+RandoRosterOptions29: ; Saffron Gym Channeler 24
+	db 3
+	dw RandoRosterLineup92
+	dw RandoRosterLineup93
+	dw RandoRosterLineup94
+RandoRosterOptions30: ; Saffron Gym Psychic 1
+	db 3
+	dw RandoRosterLineup95
+	dw RandoRosterLineup96
+	dw RandoRosterLineup97
+RandoRosterOptions31: ; Saffron Gym Psychic 2
+	db 3
+	dw RandoRosterLineup98
+	dw RandoRosterLineup99
+	dw RandoRosterLineup100
+RandoRosterOptions32: ; Saffron Gym Psychic 3
+	db 3
+	dw RandoRosterLineup101
+	dw RandoRosterLineup102
+	dw RandoRosterLineup103
+RandoRosterOptions33: ; Saffron Gym Psychic 4
+	db 3
+	dw RandoRosterLineup91
+	dw RandoRosterLineup104
+	dw RandoRosterLineup105
+RandoRosterOptions34: ; Sabrina
+	db 3
+	dw RandoRosterLineup106
+	dw RandoRosterLineup107
+	dw RandoRosterLineup108
+RandoRosterOptions35: ; Cinnabar Gym Super Nerd 9
+	db 3
+	dw RandoRosterLineup109
+	dw RandoRosterLineup110
+	dw RandoRosterLineup111
+RandoRosterOptions36: ; Cinnabar Gym Super Nerd 10
+	db 3
+	dw RandoRosterLineup112
+	dw RandoRosterLineup113
+	dw RandoRosterLineup114
+RandoRosterOptions37: ; Cinnabar Gym Burglar 4
+	db 3
+	dw RandoRosterLineup115
+	dw RandoRosterLineup116
+	dw RandoRosterLineup117
+RandoRosterOptions38: ; Cinnabar Gym Burglar 5
+	db 3
+	dw RandoRosterLineup118
+	dw RandoRosterLineup119
+	dw RandoRosterLineup120
+RandoRosterOptions39: ; Cinnabar Gym Burglar 6
+	db 3
+	dw RandoRosterLineup121
+	dw RandoRosterLineup122
+	dw RandoRosterLineup123
+RandoRosterOptions40: ; Cinnabar Gym Firefighter 1
+	db 3
+	dw RandoRosterLineup124
+	dw RandoRosterLineup125
+	dw RandoRosterLineup126
+RandoRosterOptions41: ; Cinnabar Gym Firefighter 2
+	db 3
+	dw RandoRosterLineup127
+	dw RandoRosterLineup128
+	dw RandoRosterLineup129
+RandoRosterOptions42: ; Blaine
+	db 3
+	dw RandoRosterLineup130
+	dw RandoRosterLineup131
+	dw RandoRosterLineup132
+RandoRosterOptions43: ; Viridian Gym Cooltrainer 1
+	db 3
+	dw RandoRosterLineup133
+	dw RandoRosterLineup134
+	dw RandoRosterLineup135
+RandoRosterOptions44: ; Viridian Gym Cooltrainer 9
+	db 3
+	dw RandoRosterLineup136
+	dw RandoRosterLineup137
+	dw RandoRosterLineup138
+RandoRosterOptions45: ; Viridian Gym Cooltrainer 10
+	db 3
+	dw RandoRosterLineup139
+	dw RandoRosterLineup140
+	dw RandoRosterLineup141
+RandoRosterOptions46: ; Viridian Gym Blackbelt 6
+	db 3
+	dw RandoRosterLineup142
+	dw RandoRosterLineup143
+	dw RandoRosterLineup144
+RandoRosterOptions47: ; Viridian Gym Blackbelt 7
+	db 3
+	dw RandoRosterLineup145
+	dw RandoRosterLineup146
+	dw RandoRosterLineup147
+RandoRosterOptions48: ; Viridian Gym Blackbelt 8
+	db 3
+	dw RandoRosterLineup148
+	dw RandoRosterLineup149
+	dw RandoRosterLineup150
+RandoRosterOptions49: ; Viridian Gym Tamer 3
+	db 3
+	dw RandoRosterLineup139
+	dw RandoRosterLineup151
+	dw RandoRosterLineup146
+RandoRosterOptions50: ; Viridian Gym Tamer 4
+	db 3
+	dw RandoRosterLineup152
+	dw RandoRosterLineup153
+	dw RandoRosterLineup154
+RandoRosterOptions51: ; Giovanni (Gym)
+	db 4
+	dw RandoRosterLineup155
+	dw RandoRosterLineup156
+	dw RandoRosterLineup157
+	dw RandoRosterLineup158
+RandoRosterOptions52: ; Lorelei
+	db 3
+	dw RandoRosterLineup159
+	dw RandoRosterLineup160
+	dw RandoRosterLineup161
+RandoRosterOptions53: ; Bruno
+	db 3
+	dw RandoRosterLineup162
+	dw RandoRosterLineup163
+	dw RandoRosterLineup164
+RandoRosterOptions54: ; Agatha
+	db 3
+	dw RandoRosterLineup165
+	dw RandoRosterLineup166
+	dw RandoRosterLineup167
+RandoRosterOptions55: ; Giovanni (Hideout)
+	db 3
+	dw RandoRosterLineup168
+	dw RandoRosterLineup169
+	dw RandoRosterLineup170
+RandoRosterOptions56: ; Giovanni (Silph Co.)
+	db 3
+	dw RandoRosterLineup171
+	dw RandoRosterLineup172
+	dw RandoRosterLineup173
+RandoRosterOptions57: ; Prof. Oak
+	db 3
+	dw RandoRosterLineup174
+	dw RandoRosterLineup175
+	dw RandoRosterLineup176
+RandoRosterOptions58: ; Secret Lab Chief
+	db 3
+	dw RandoRosterLineup177
+	dw RandoRosterLineup178
+	dw RandoRosterLineup179
 
 ; a lineup: slot count, a species per slot (0 keeps the party's own), a
 ; mask of slots with authored moves, then four moves for each of those
@@ -96,4 +536,499 @@ RandoRosterLineup13: ; Champion
 	db %000000
 RandoRosterLineup14: ; Champion
 	db 6, 0, STARMIE, NIDOKING, GENGAR, TAUROS, 0
+	db %000000
+RandoRosterLineup15: ; Cerulean Gym Jr. Trainer
+	db 2, GOLDEEN, PSYDUCK
+	db %000000
+RandoRosterLineup16: ; Cerulean Gym Jr. Trainer
+	db 2, STARYU, HORSEA
+	db %000000
+RandoRosterLineup17: ; Cerulean Gym Jr. Trainer
+	db 2, SEEL, KRABBY
+	db %000000
+RandoRosterLineup18: ; Cerulean Gym Jr. Trainer
+	db 2, POLIWAG, TENTACOOL
+	db %000000
+RandoRosterLineup19: ; Cerulean Gym Swimmer
+	db 3, HORSEA, SLOWPOKE, SHELLDER
+	db %000000
+RandoRosterLineup20: ; Cerulean Gym Swimmer
+	db 3, POLIWAG, STARYU, SEEL
+	db %000000
+RandoRosterLineup21: ; Cerulean Gym Swimmer
+	db 3, TENTACOOL, PSYDUCK, GOLDEEN
+	db %000000
+RandoRosterLineup22: ; Misty
+	db 2, STARYU, STARMIE
+	db %000000
+RandoRosterLineup23: ; Misty
+	db 2, SHELLDER, VAPOREON
+	db %000000
+RandoRosterLineup24: ; Misty
+	db 2, SEEL, POLIWRATH
+	db %000000
+RandoRosterLineup25: ; Vermilion Gym Rocker
+	db 3, VOLTORB, MAGNEMITE, PIKACHU
+	db %000000
+RandoRosterLineup26: ; Vermilion Gym Rocker
+	db 3, PIKACHU, ELECTABUZZ, VOLTORB
+	db %000000
+RandoRosterLineup27: ; Vermilion Gym Rocker
+	db 3, MAGNEMITE, PIKACHU, ELECTABUZZ
+	db %000000
+RandoRosterLineup28: ; Vermilion Gym Soldier 1
+	db 1, ELECTABUZZ
+	db %000000
+RandoRosterLineup29: ; Vermilion Gym Soldier 1
+	db 1, RAICHU
+	db %000000
+RandoRosterLineup30: ; Vermilion Gym Soldier 1
+	db 1, JOLTEON
+	db %000000
+RandoRosterLineup31: ; Vermilion Gym Soldier 2
+	db 2, PIKACHU, MAGNEMITE
+	db %000000
+RandoRosterLineup32: ; Vermilion Gym Soldier 2
+	db 2, VOLTORB, PIKACHU
+	db %000000
+RandoRosterLineup33: ; Vermilion Gym Soldier 2
+	db 2, MAGNEMITE, VOLTORB
+	db %000000
+RandoRosterLineup34: ; Lt. Surge
+	db 3, VOLTORB, MAGNEMITE, RAICHU
+	db %000000
+RandoRosterLineup35: ; Lt. Surge
+	db 3, MAGNEMITE, PIKACHU, JOLTEON
+	db %000000
+RandoRosterLineup36: ; Lt. Surge
+	db 3, VOLTORB, PIKACHU, ELECTABUZZ
+	db %000000
+RandoRosterLineup37: ; Lt. Surge
+	db 3, PIKACHU, VOLTORB, ELECTRODE
+	db %000000
+RandoRosterLineup38: ; Celadon Gym Lass 17
+	db 2, GLOOM, WEEPINBELL
+	db %000000
+RandoRosterLineup39: ; Celadon Gym Lass 17
+	db 2, IVYSAUR, GLOOM
+	db %000000
+RandoRosterLineup40: ; Celadon Gym Lass 17
+	db 2, EXEGGCUTE, WEEPINBELL
+	db %000000
+RandoRosterLineup41: ; Celadon Gym Lass 18
+	db 2, TANGELA, GLOOM
+	db %000000
+RandoRosterLineup42: ; Celadon Gym Lass 18
+	db 2, PARASECT, WEEPINBELL
+	db %000000
+RandoRosterLineup43: ; Celadon Gym Lass 18
+	db 2, IVYSAUR, TANGELA
+	db %000000
+RandoRosterLineup44: ; Celadon Gym Beauty 1
+	db 4, ODDISH, BELLSPROUT, PARASECT, GLOOM
+	db %000000
+RandoRosterLineup45: ; Celadon Gym Beauty 1
+	db 4, EXEGGCUTE, BULBASAUR, WEEPINBELL, GLOOM
+	db %000000
+RandoRosterLineup46: ; Celadon Gym Beauty 1
+	db 4, PARAS, ODDISH, IVYSAUR, PARASECT
+	db %000000
+RandoRosterLineup47: ; Celadon Gym Beauty 2
+	db 2, ODDISH, TANGELA
+	db %000000
+RandoRosterLineup48: ; Celadon Gym Beauty 2
+	db 2, BELLSPROUT, PARASECT
+	db %000000
+RandoRosterLineup49: ; Celadon Gym Beauty 2
+	db 2, WEEPINBELL, IVYSAUR
+	db %000000
+RandoRosterLineup50: ; Celadon Gym Beauty 3
+	db 1, PARASECT
+	db %000000
+RandoRosterLineup51: ; Celadon Gym Beauty 3
+	db 1, TANGELA
+	db %000000
+RandoRosterLineup52: ; Celadon Gym Beauty 3
+	db 1, VENUSAUR
+	db %000000
+RandoRosterLineup53: ; Celadon Gym Jr. Trainer
+	db 3, BULBASAUR, IVYSAUR, ODDISH
+	db %000000
+RandoRosterLineup54: ; Celadon Gym Jr. Trainer
+	db 3, BELLSPROUT, GLOOM, PARAS
+	db %000000
+RandoRosterLineup55: ; Celadon Gym Jr. Trainer
+	db 3, EXEGGCUTE, WEEPINBELL, ODDISH
+	db %000000
+RandoRosterLineup56: ; Celadon Gym Cooltrainer
+	db 3, WEEPINBELL, GLOOM, IVYSAUR
+	db %000000
+RandoRosterLineup57: ; Celadon Gym Cooltrainer
+	db 3, EXEGGCUTE, IVYSAUR, WEEPINBELL
+	db %000000
+RandoRosterLineup58: ; Celadon Gym Cooltrainer
+	db 3, TANGELA, GLOOM, EXEGGCUTE
+	db %000000
+RandoRosterLineup59: ; Erika
+	db 3, VICTREEBEL, TANGELA, VILEPLUME
+	db %000000
+RandoRosterLineup60: ; Erika
+	db 3, TANGELA, PARASECT, VENUSAUR
+	db %000000
+RandoRosterLineup61: ; Erika
+	db 3, VILEPLUME, TANGELA, EXEGGUTOR
+	db %000000
+RandoRosterLineup62: ; Erika
+	db 3, VENUSAUR, PARASECT, VICTREEBEL
+	db %000000
+RandoRosterLineup63: ; Fuchsia Gym Juggler 3
+	db 4, HAUNTER, BEEDRILL, VENOMOTH, GOLBAT
+	db %000000
+RandoRosterLineup64: ; Fuchsia Gym Juggler 3
+	db 4, ARBOK, NIDORINA, WEEZING, TENTACRUEL
+	db %000000
+RandoRosterLineup65: ; Fuchsia Gym Juggler 3
+	db 4, VILEPLUME, MUK, NIDORINO, GOLBAT
+	db %000000
+RandoRosterLineup66: ; Fuchsia Gym Juggler 4
+	db 2, WEEZING, HAUNTER
+	db %000000
+RandoRosterLineup67: ; Fuchsia Gym Juggler 4
+	db 2, TENTACRUEL, ARBOK
+	db %000000
+RandoRosterLineup68: ; Fuchsia Gym Juggler 4
+	db 2, MUK, VENOMOTH
+	db %000000
+RandoRosterLineup69: ; Fuchsia Gym Juggler 7
+	db 1, MUK
+	db %000000
+RandoRosterLineup70: ; Fuchsia Gym Juggler 7
+	db 1, WEEZING
+	db %000000
+RandoRosterLineup71: ; Fuchsia Gym Juggler 7
+	db 1, TENTACRUEL
+	db %000000
+RandoRosterLineup72: ; Fuchsia Gym Juggler 7
+	db 1, ARBOK
+	db %000000
+RandoRosterLineup73: ; Fuchsia Gym Juggler 8
+	db 2, GENGAR, NIDORINO
+	db %000000
+RandoRosterLineup74: ; Fuchsia Gym Juggler 8
+	db 2, ARBOK, GLOOM
+	db %000000
+RandoRosterLineup75: ; Fuchsia Gym Juggler 8
+	db 2, GOLBAT, NIDORINA
+	db %000000
+RandoRosterLineup76: ; Fuchsia Gym Tamer 1
+	db 2, NIDOKING, ARBOK
+	db %000000
+RandoRosterLineup77: ; Fuchsia Gym Tamer 1
+	db 2, NIDOQUEEN, GOLBAT
+	db %000000
+RandoRosterLineup78: ; Fuchsia Gym Tamer 1
+	db 2, MUK, BEEDRILL
+	db %000000
+RandoRosterLineup79: ; Fuchsia Gym Tamer 2
+	db 3, VENUSAUR, NIDOQUEEN, ARBOK
+	db %000000
+RandoRosterLineup80: ; Fuchsia Gym Tamer 2
+	db 3, VILEPLUME, NIDOKING, TENTACRUEL
+	db %000000
+RandoRosterLineup81: ; Fuchsia Gym Tamer 2
+	db 3, WEEZING, VENOMOTH, MUK
+	db %000000
+RandoRosterLineup82: ; Koga
+	db 4, TENTACRUEL, MUK, VENOMOTH, WEEZING
+	db %000000
+RandoRosterLineup83: ; Koga
+	db 4, GOLBAT, ARBOK, MUK, GENGAR
+	db %000000
+RandoRosterLineup84: ; Koga
+	db 4, TENTACRUEL, VENOMOTH, NIDOKING, MUK
+	db %000000
+RandoRosterLineup85: ; Koga
+	db 4, ARBOK, WEEZING, GOLBAT, NIDOKING
+	db %000000
+RandoRosterLineup86: ; Saffron Gym Channeler 22
+	db 2, MR_MIME, HYPNO
+	db %000000
+RandoRosterLineup87: ; Saffron Gym Channeler 22
+	db 2, JYNX, SLOWBRO
+	db %000000
+RandoRosterLineup88: ; Saffron Gym Channeler 22
+	db 2, EXEGGUTOR, KADABRA
+	db %000000
+RandoRosterLineup89: ; Saffron Gym Channeler 23
+	db 1, MR_MIME
+	db %000000
+RandoRosterLineup90: ; Saffron Gym Channeler 23
+	db 1, HYPNO
+	db %000000
+RandoRosterLineup91: ; Saffron Gym Channeler 23
+	db 1, STARMIE
+	db %000000
+RandoRosterLineup92: ; Saffron Gym Channeler 24
+	db 3, HYPNO, JYNX, GOLDUCK
+	db %000000
+RandoRosterLineup93: ; Saffron Gym Channeler 24
+	db 3, SLOWBRO, MR_MIME, EXEGGUTOR
+	db %000000
+RandoRosterLineup94: ; Saffron Gym Channeler 24
+	db 3, BUTTERFREE, EXEGGUTOR, STARMIE
+	db %000000
+RandoRosterLineup95: ; Saffron Gym Psychic 1
+	db 4, KADABRA, SLOWBRO, MR_MIME, BUTTERFREE
+	db %000000
+RandoRosterLineup96: ; Saffron Gym Psychic 1
+	db 4, HYPNO, BUTTERFREE, JYNX, SLOWBRO
+	db %000000
+RandoRosterLineup97: ; Saffron Gym Psychic 1
+	db 4, JYNX, KADABRA, GOLDUCK, HYPNO
+	db %000000
+RandoRosterLineup98: ; Saffron Gym Psychic 2
+	db 2, MR_MIME, ALAKAZAM
+	db %000000
+RandoRosterLineup99: ; Saffron Gym Psychic 2
+	db 2, HYPNO, KADABRA
+	db %000000
+RandoRosterLineup100: ; Saffron Gym Psychic 2
+	db 2, SLOWBRO, STARMIE
+	db %000000
+RandoRosterLineup101: ; Saffron Gym Psychic 3
+	db 3, BUTTERFREE, JYNX, SLOWBRO
+	db %000000
+RandoRosterLineup102: ; Saffron Gym Psychic 3
+	db 3, KADABRA, GOLDUCK, HYPNO
+	db %000000
+RandoRosterLineup103: ; Saffron Gym Psychic 3
+	db 3, MR_MIME, STARMIE, KADABRA
+	db %000000
+RandoRosterLineup104: ; Saffron Gym Psychic 4
+	db 1, ALAKAZAM
+	db %000000
+RandoRosterLineup105: ; Saffron Gym Psychic 4
+	db 1, EXEGGUTOR
+	db %000000
+RandoRosterLineup106: ; Sabrina
+	db 5, KADABRA, MR_MIME, GOLDUCK, BUTTERFREE, ALAKAZAM
+	db %000000
+RandoRosterLineup107: ; Sabrina
+	db 5, JYNX, BUTTERFREE, SLOWBRO, KADABRA, EXEGGUTOR
+	db %000000
+RandoRosterLineup108: ; Sabrina
+	db 5, BUTTERFREE, KADABRA, HYPNO, SLOWBRO, STARMIE
+	db %000000
+RandoRosterLineup109: ; Cinnabar Gym Super Nerd 9
+	db 3, MAGMAR, ELECTRODE, NINETALES
+	db %000000
+RandoRosterLineup110: ; Cinnabar Gym Super Nerd 9
+	db 3, CHARIZARD, FLAREON, RAPIDASH
+	db %000000
+RandoRosterLineup111: ; Cinnabar Gym Super Nerd 9
+	db 3, RAPIDASH, ARCANINE, MAGMAR
+	db %000000
+RandoRosterLineup112: ; Cinnabar Gym Super Nerd 10
+	db 4, FLAREON, MAGMAR, RAPIDASH, VULPIX
+	db %000000
+RandoRosterLineup113: ; Cinnabar Gym Super Nerd 10
+	db 4, ELECTRODE, NINETALES, CHARMELEON, PONYTA
+	db %000000
+RandoRosterLineup114: ; Cinnabar Gym Super Nerd 10
+	db 4, ARCANINE, CHARIZARD, MAGMAR, GROWLITHE
+	db %000000
+RandoRosterLineup115: ; Cinnabar Gym Burglar 4
+	db 3, RAPIDASH, MAGMAR, NINETALES
+	db %000000
+RandoRosterLineup116: ; Cinnabar Gym Burglar 4
+	db 3, ELECTRODE, FLAREON, CHARMELEON
+	db %000000
+RandoRosterLineup117: ; Cinnabar Gym Burglar 4
+	db 3, ARCANINE, PONYTA, CHARIZARD
+	db %000000
+RandoRosterLineup118: ; Cinnabar Gym Burglar 5
+	db 1, MAGMAR
+	db %000000
+RandoRosterLineup119: ; Cinnabar Gym Burglar 5
+	db 1, ARCANINE
+	db %000000
+RandoRosterLineup120: ; Cinnabar Gym Burglar 5
+	db 1, CHARIZARD
+	db %000000
+RandoRosterLineup121: ; Cinnabar Gym Burglar 6
+	db 2, MAGMAR, CHARIZARD
+	db %000000
+RandoRosterLineup122: ; Cinnabar Gym Burglar 6
+	db 2, FLAREON, RAPIDASH
+	db %000000
+RandoRosterLineup123: ; Cinnabar Gym Burglar 6
+	db 2, ELECTRODE, NINETALES
+	db %000000
+RandoRosterLineup124: ; Cinnabar Gym Firefighter 1
+	db 2, RAPIDASH, ELECTRODE
+	db %000000
+RandoRosterLineup125: ; Cinnabar Gym Firefighter 1
+	db 2, ARCANINE, MAGMAR
+	db %000000
+RandoRosterLineup126: ; Cinnabar Gym Firefighter 1
+	db 2, FLAREON, CHARIZARD
+	db %000000
+RandoRosterLineup127: ; Cinnabar Gym Firefighter 2
+	db 3, ELECTRODE, ARCANINE, CHARIZARD
+	db %000000
+RandoRosterLineup128: ; Cinnabar Gym Firefighter 2
+	db 3, NINETALES, FLAREON, MAGMAR
+	db %000000
+RandoRosterLineup129: ; Cinnabar Gym Firefighter 2
+	db 3, RAPIDASH, MAGMAR, ARCANINE
+	db %000000
+RandoRosterLineup130: ; Blaine
+	db 5, NINETALES, MAGMAR, FLAREON, RAPIDASH, ARCANINE
+	db %000000
+RandoRosterLineup131: ; Blaine
+	db 5, ELECTRODE, NINETALES, RAPIDASH, MAGMAR, CHARIZARD
+	db %000000
+RandoRosterLineup132: ; Blaine
+	db 5, MAGMAR, CHARIZARD, ARCANINE, ELECTRODE, FLAREON
+	db %000000
+RandoRosterLineup133: ; Viridian Gym Cooltrainer 1
+	db 2, MAROWAK, NIDOKING
+	db %000000
+RandoRosterLineup134: ; Viridian Gym Cooltrainer 1
+	db 2, DODRIO, GOLEM
+	db %000000
+RandoRosterLineup135: ; Viridian Gym Cooltrainer 1
+	db 2, SANDSLASH, KINGLER
+	db %000000
+RandoRosterLineup136: ; Viridian Gym Cooltrainer 9
+	db 2, SANDSLASH, DUGTRIO
+	db %000000
+RandoRosterLineup137: ; Viridian Gym Cooltrainer 9
+	db 2, NIDOQUEEN, MAROWAK
+	db %000000
+RandoRosterLineup138: ; Viridian Gym Cooltrainer 9
+	db 2, ONIX, RHYDON
+	db %000000
+RandoRosterLineup139: ; Viridian Gym Cooltrainer 10
+	db 1, RHYDON
+	db %000000
+RandoRosterLineup140: ; Viridian Gym Cooltrainer 10
+	db 1, GOLEM
+	db %000000
+RandoRosterLineup141: ; Viridian Gym Cooltrainer 10
+	db 1, KINGLER
+	db %000000
+RandoRosterLineup142: ; Viridian Gym Blackbelt 6
+	db 2, MAROWAK, DUGTRIO
+	db %000000
+RandoRosterLineup143: ; Viridian Gym Blackbelt 6
+	db 2, GOLEM, SANDSLASH
+	db %000000
+RandoRosterLineup144: ; Viridian Gym Blackbelt 6
+	db 2, NIDOKING, DODRIO
+	db %000000
+RandoRosterLineup145: ; Viridian Gym Blackbelt 7
+	db 1, DODRIO
+	db %000000
+RandoRosterLineup146: ; Viridian Gym Blackbelt 7
+	db 1, MAROWAK
+	db %000000
+RandoRosterLineup147: ; Viridian Gym Blackbelt 7
+	db 1, NIDOQUEEN
+	db %000000
+RandoRosterLineup148: ; Viridian Gym Blackbelt 8
+	db 3, GOLEM, KINGLER, MAROWAK
+	db %000000
+RandoRosterLineup149: ; Viridian Gym Blackbelt 8
+	db 3, RHYDON, NIDOKING, NIDOQUEEN
+	db %000000
+RandoRosterLineup150: ; Viridian Gym Blackbelt 8
+	db 3, SANDSLASH, ONIX, DODRIO
+	db %000000
+RandoRosterLineup151: ; Viridian Gym Tamer 3
+	db 1, NIDOKING
+	db %000000
+RandoRosterLineup152: ; Viridian Gym Tamer 4
+	db 2, NIDOQUEEN, DODRIO
+	db %000000
+RandoRosterLineup153: ; Viridian Gym Tamer 4
+	db 2, KINGLER, SANDSLASH
+	db %000000
+RandoRosterLineup154: ; Viridian Gym Tamer 4
+	db 2, RHYDON, MAROWAK
+	db %000000
+RandoRosterLineup155: ; Giovanni (Gym)
+	db 6, KINGLER, DODRIO, DUGTRIO, NIDOQUEEN, NIDOKING, RHYDON
+	db %000000
+RandoRosterLineup156: ; Giovanni (Gym)
+	db 6, MAROWAK, SANDSLASH, GOLEM, DUGTRIO, KINGLER, NIDOKING
+	db %000000
+RandoRosterLineup157: ; Giovanni (Gym)
+	db 6, SANDSLASH, DODRIO, NIDOKING, MAROWAK, KINGLER, GOLEM
+	db %000000
+RandoRosterLineup158: ; Giovanni (Gym)
+	db 6, DUGTRIO, KINGLER, MAROWAK, SANDSLASH, NIDOQUEEN, RHYDON
+	db %000000
+RandoRosterLineup159: ; Lorelei
+	db 6, DEWGONG, CLOYSTER, SLOWBRO, JYNX, VAPOREON, LAPRAS
+	db %000000
+RandoRosterLineup160: ; Lorelei
+	db 6, STARMIE, DEWGONG, JYNX, TENTACRUEL, LAPRAS, CLOYSTER
+	db %000000
+RandoRosterLineup161: ; Lorelei
+	db 6, SLOWBRO, CLOYSTER, POLIWRATH, JYNX, GOLDUCK, LAPRAS
+	db %000000
+RandoRosterLineup162: ; Bruno
+	db 6, HITMONCHAN, HITMONLEE, ONIX, FEAROW, PRIMEAPE, MACHAMP
+	db %000000
+RandoRosterLineup163: ; Bruno
+	db 6, PINSIR, HITMONLEE, GOLEM, POLIWRATH, FEAROW, MACHAMP
+	db %000000
+RandoRosterLineup164: ; Bruno
+	db 6, MACHAMP, PINSIR, RHYDON, ELECTABUZZ, PRIMEAPE, HITMONLEE
+	db %000000
+RandoRosterLineup165: ; Agatha
+	db 6, MAROWAK, MR_MIME, NINETALES, ARBOK, TANGELA, GENGAR
+	db %000000
+RandoRosterLineup166: ; Agatha
+	db 6, NINETALES, GOLBAT, MAROWAK, HYPNO, MR_MIME, GENGAR
+	db %000000
+RandoRosterLineup167: ; Agatha
+	db 6, MUK, MAROWAK, JYNX, NINETALES, WEEZING, GENGAR
+	db %000000
+RandoRosterLineup168: ; Giovanni (Hideout)
+	db 4, SANDSLASH, RHYHORN, DODRIO, KANGASKHAN
+	db %000000
+RandoRosterLineup169: ; Giovanni (Hideout)
+	db 4, DUGTRIO, GRAVELER, PERSIAN, NIDOKING
+	db %000000
+RandoRosterLineup170: ; Giovanni (Hideout)
+	db 4, NIDOQUEEN, RHYHORN, ARBOK, KANGASKHAN
+	db %000000
+RandoRosterLineup171: ; Giovanni (Silph Co.)
+	db 4, NIDOKING, KANGASKHAN, KINGLER, NIDOQUEEN
+	db %000000
+RandoRosterLineup172: ; Giovanni (Silph Co.)
+	db 4, DUGTRIO, PERSIAN, RHYDON, NIDOKING
+	db %000000
+RandoRosterLineup173: ; Giovanni (Silph Co.)
+	db 4, MAROWAK, KANGASKHAN, GOLEM, NIDOQUEEN
+	db %000000
+RandoRosterLineup174: ; Prof. Oak
+	db 6, 0, TAUROS, EXEGGUTOR, ARCANINE, 0, GYARADOS
+	db %000000
+RandoRosterLineup175: ; Prof. Oak
+	db 6, 0, TAUROS, VILEPLUME, NINETALES, 0, CLOYSTER
+	db %000000
+RandoRosterLineup176: ; Prof. Oak
+	db 6, 0, SNORLAX, JOLTEON, RHYDON, 0, DRAGONITE
+	db %000000
+RandoRosterLineup177: ; Secret Lab Chief
+	db 5, JOLTEON, KABUTOPS, ALAKAZAM, GOLBAT, TENTACRUEL
+	db %000000
+RandoRosterLineup178: ; Secret Lab Chief
+	db 5, ELECTRODE, OMASTAR, GENGAR, AERODACTYL, DEWGONG
+	db %000000
+RandoRosterLineup179: ; Secret Lab Chief
+	db 5, MAGNETON, AERODACTYL, EXEGGUTOR, VENOMOTH, STARMIE
 	db %000000

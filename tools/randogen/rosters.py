@@ -77,6 +77,251 @@ ENCOUNTERS = [
          (KEEP, "JOLTEON", "MACHAMP", "LAPRAS", "ARCANINE", KEEP),
          (KEEP, "STARMIE", "NIDOKING", "GENGAR", "TAUROS", KEEP),
      ]},
+
+    # Cerulean Gym: Water
+    {"id": 5, "name": "Cerulean Gym Jr. Trainer", "theme": "WATER",
+     "keys": [("CERULEAN_GYM", "JR_TRAINER_F", 1, "18, GOLDEEN, PSYDUCK")],
+     "options": [("GOLDEEN", "PSYDUCK"), ("STARYU", "HORSEA"), ("SEEL", "KRABBY"), ("POLIWAG", "TENTACOOL")]},
+    {"id": 6, "name": "Cerulean Gym Swimmer", "theme": "WATER",
+     "keys": [("CERULEAN_GYM", "SWIMMER", 1, "$FF, 17, HORSEA, 17, ABRA, 16, SHELLDER")],
+     "options": [("HORSEA", "SLOWPOKE", "SHELLDER"), ("POLIWAG", "STARYU", "SEEL"),
+                 ("TENTACOOL", "PSYDUCK", "GOLDEEN")]},
+    {"id": 7, "name": "Misty", "theme": "WATER", "leader": 2,
+     "keys": [("CERULEAN_GYM", "MISTY", 1, "$FF, 22, STARYU, 23, STARMIE")],
+     # Bubblebeam goes to slot 2's fourth move; aces at 23 are stone evolutions,
+     # like her Starmie
+     "options": [("STARYU", "STARMIE"), ("SHELLDER", "VAPOREON"), ("SEEL", "POLIWRATH")]},
+
+    # Vermilion Gym: Electric, eight species in all
+    {"id": 8, "name": "Vermilion Gym Rocker", "theme": "ELECTRIC",
+     "keys": [("VERMILION_GYM", "ROCKER", 1, "22, VOLTORB, WARTORTLE, CUBONE")],
+     "options": [("VOLTORB", "MAGNEMITE", "PIKACHU"), ("PIKACHU", "ELECTABUZZ", "VOLTORB"),
+                 ("MAGNEMITE", "PIKACHU", "ELECTABUZZ")]},
+    {"id": 9, "name": "Vermilion Gym Soldier 1", "theme": "ELECTRIC",
+     "keys": [("VERMILION_GYM", "SOLDIER", 1, "25, ELECTABUZZ")],
+     "options": [("ELECTABUZZ",), ("RAICHU",), ("JOLTEON",)]},
+    {"id": 10, "name": "Vermilion Gym Soldier 2", "theme": "ELECTRIC",
+     "keys": [("VERMILION_GYM", "SOLDIER", 2, "23, PIKACHU, TENTACOOL")],
+     "options": [("PIKACHU", "MAGNEMITE"), ("VOLTORB", "PIKACHU"), ("MAGNEMITE", "VOLTORB")]},
+    {"id": 11, "name": "Lt. Surge", "theme": "ELECTRIC", "leader": 3,
+     "keys": [("VERMILION_GYM", "LT_SURGE", 1, "$FF, 26, VOLTORB, 25, MAGNEMITE, 28, RAICHU")],
+     # Thunderbolt goes to slot 3's fourth move
+     "options": [("VOLTORB", "MAGNEMITE", "RAICHU"), ("MAGNEMITE", "PIKACHU", "JOLTEON"),
+                 ("VOLTORB", "PIKACHU", "ELECTABUZZ"), ("PIKACHU", "VOLTORB", "ELECTRODE")]},
+
+    # Celadon Gym: Grass
+    {"id": 12, "name": "Celadon Gym Lass 17", "theme": "GRASS",
+     "keys": [("CELADON_GYM", "LASS", 17, "31, NIDORINA, WEEPINBELL")],
+     "options": [("GLOOM", "WEEPINBELL"), ("IVYSAUR", "GLOOM"), ("EXEGGCUTE", "WEEPINBELL")]},
+    {"id": 13, "name": "Celadon Gym Lass 18", "theme": "GRASS",
+     "keys": [("CELADON_GYM", "LASS", 18, "31, CHANSEY, GLOOM")],
+     "options": [("TANGELA", "GLOOM"), ("PARASECT", "WEEPINBELL"), ("IVYSAUR", "TANGELA")]},
+    {"id": 14, "name": "Celadon Gym Beauty 1", "theme": "GRASS",
+     "keys": [("CELADON_GYM", "BEAUTY", 1, "29, JIGGLYPUFF, BELLSPROUT, BUTTERFREE, JYNX")],
+     "options": [("ODDISH", "BELLSPROUT", "PARASECT", "GLOOM"),
+                 ("EXEGGCUTE", "BULBASAUR", "WEEPINBELL", "GLOOM"),
+                 ("PARAS", "ODDISH", "IVYSAUR", "PARASECT")]},
+    {"id": 15, "name": "Celadon Gym Beauty 2", "theme": "GRASS",
+     "keys": [("CELADON_GYM", "BEAUTY", 2, "31, ODDISH, TANGELA")],
+     "options": [("ODDISH", "TANGELA"), ("BELLSPROUT", "PARASECT"), ("WEEPINBELL", "IVYSAUR")]},
+    {"id": 16, "name": "Celadon Gym Beauty 3", "theme": "GRASS",
+     "keys": [("CELADON_GYM", "BEAUTY", 3, "33, PARASECT")],
+     "options": [("PARASECT",), ("TANGELA",), ("VENUSAUR",)]},
+    {"id": 17, "name": "Celadon Gym Jr. Trainer", "theme": "GRASS",
+     "keys": [("CELADON_GYM", "JR_TRAINER_F", 11, "30, BULBASAUR, IVYSAUR, EEVEE")],
+     "options": [("BULBASAUR", "IVYSAUR", "ODDISH"), ("BELLSPROUT", "GLOOM", "PARAS"),
+                 ("EXEGGCUTE", "WEEPINBELL", "ODDISH")]},
+    {"id": 18, "name": "Celadon Gym Cooltrainer", "theme": "GRASS",
+     "keys": [("CELADON_GYM", "COOLTRAINER_F", 1, "31, WEEPINBELL, GLOOM, IVYSAUR")],
+     "options": [("WEEPINBELL", "GLOOM", "IVYSAUR"), ("EXEGGCUTE", "IVYSAUR", "WEEPINBELL"),
+                 ("TANGELA", "GLOOM", "EXEGGCUTE")]},
+    {"id": 19, "name": "Erika", "theme": "GRASS", "leader": 4,
+     "keys": [("CELADON_GYM", "ERIKA", 1, "$FF, 35, VICTREEBEL, 33, TANGELA, 37, VILEPLUME")],
+     # Razor Leaf goes to slot 3's second move
+     "options": [("VICTREEBEL", "TANGELA", "VILEPLUME"), ("TANGELA", "PARASECT", "VENUSAUR"),
+                 ("VILEPLUME", "TANGELA", "EXEGGUTOR"), ("VENUSAUR", "PARASECT", "VICTREEBEL")]},
+
+    # Fuchsia Gym: Poison
+    {"id": 20, "name": "Fuchsia Gym Juggler 3", "theme": "POISON",
+     "keys": [("FUCHSIA_GYM", "JUGGLER", 3, "42, HYPNO, BEEDRILL, KADABRA, GOLBAT")],
+     "options": [("HAUNTER", "BEEDRILL", "VENOMOTH", "GOLBAT"), ("ARBOK", "NIDORINA", "WEEZING", "TENTACRUEL"),
+                 ("VILEPLUME", "MUK", "NIDORINO", "GOLBAT")]},
+    {"id": 21, "name": "Fuchsia Gym Juggler 4", "theme": "POISON",
+     "keys": [("FUCHSIA_GYM", "JUGGLER", 4, "43, STARMIE, MR_MIME")],
+     "options": [("WEEZING", "HAUNTER"), ("TENTACRUEL", "ARBOK"), ("MUK", "VENOMOTH")]},
+    {"id": 22, "name": "Fuchsia Gym Juggler 7", "theme": "POISON",
+     "keys": [("FUCHSIA_GYM", "JUGGLER", 7, "46, HYPNO")],
+     "options": [("MUK",), ("WEEZING",), ("TENTACRUEL",), ("ARBOK",)]},
+    {"id": 23, "name": "Fuchsia Gym Juggler 8", "theme": "POISON",
+     "keys": [("FUCHSIA_GYM", "JUGGLER", 8, "43, DRAGONAIR, CLEFABLE")],
+     # one final stage and one middle, as Dragonair and Clefable
+     "options": [("GENGAR", "NIDORINO"), ("ARBOK", "GLOOM"), ("GOLBAT", "NIDORINA")]},
+    {"id": 24, "name": "Fuchsia Gym Tamer 1", "theme": "POISON",
+     "keys": [("FUCHSIA_GYM", "TAMER", 1, "43, SANDSLASH, ARBOK")],
+     "options": [("NIDOKING", "ARBOK"), ("NIDOQUEEN", "GOLBAT"), ("MUK", "BEEDRILL")]},
+    {"id": 25, "name": "Fuchsia Gym Tamer 2", "theme": "POISON",
+     "keys": [("FUCHSIA_GYM", "TAMER", 2, "42, VENUSAUR, NIDOQUEEN, ARBOK")],
+     "options": [("VENUSAUR", "NIDOQUEEN", "ARBOK"), ("VILEPLUME", "NIDOKING", "TENTACRUEL"),
+                 ("WEEZING", "VENOMOTH", "MUK")]},
+    {"id": 26, "name": "Koga", "theme": "POISON", "leader": 5,
+     "keys": [("FUCHSIA_GYM", "KOGA", 1, "$FF, 46, TENTACRUEL, 47, MUK, 47, VENOMOTH, 50, WEEZING")],
+     # Toxic goes to slot 4's first move
+     "options": [("TENTACRUEL", "MUK", "VENOMOTH", "WEEZING"), ("GOLBAT", "ARBOK", "MUK", "GENGAR"),
+                 ("TENTACRUEL", "VENOMOTH", "NIDOKING", "MUK"), ("ARBOK", "WEEZING", "GOLBAT", "NIDOKING")]},
+
+    # Saffron Gym: Psychic
+    {"id": 27, "name": "Saffron Gym Channeler 22", "theme": "PSYCHIC_TYPE",
+     "keys": [("SAFFRON_GYM", "CHANNELER", 22, "50, MR_MIME, NINETALES")],
+     "options": [("MR_MIME", "HYPNO"), ("JYNX", "SLOWBRO"), ("EXEGGUTOR", "KADABRA")]},
+    {"id": 28, "name": "Saffron Gym Channeler 23", "theme": "PSYCHIC_TYPE",
+     "keys": [("SAFFRON_GYM", "CHANNELER", 23, "51, GENGAR")],
+     "options": [("MR_MIME",), ("HYPNO",), ("STARMIE",)]},
+    {"id": 29, "name": "Saffron Gym Channeler 24", "theme": "PSYCHIC_TYPE",
+     "keys": [("SAFFRON_GYM", "CHANNELER", 24, "49, HYPNO, LAPRAS, GOLDUCK")],
+     "options": [("HYPNO", "JYNX", "GOLDUCK"), ("SLOWBRO", "MR_MIME", "EXEGGUTOR"),
+                 ("BUTTERFREE", "EXEGGUTOR", "STARMIE")]},
+    {"id": 30, "name": "Saffron Gym Psychic 1", "theme": "PSYCHIC_TYPE",
+     "keys": [("SAFFRON_GYM", "PSYCHIC_TR", 1, "48, KADABRA, POLIWRATH, MR_MIME, VENOMOTH")],
+     "options": [("KADABRA", "SLOWBRO", "MR_MIME", "BUTTERFREE"), ("HYPNO", "BUTTERFREE", "JYNX", "SLOWBRO"),
+                 ("JYNX", "KADABRA", "GOLDUCK", "HYPNO")]},
+    {"id": 31, "name": "Saffron Gym Psychic 2", "theme": "PSYCHIC_TYPE",
+     "keys": [("SAFFRON_GYM", "PSYCHIC_TR", 2, "50, MR_MIME, ALAKAZAM")],
+     "options": [("MR_MIME", "ALAKAZAM"), ("HYPNO", "KADABRA"), ("SLOWBRO", "STARMIE")]},
+    {"id": 32, "name": "Saffron Gym Psychic 3", "theme": "PSYCHIC_TYPE",
+     "keys": [("SAFFRON_GYM", "PSYCHIC_TR", 3, "49, BUTTERFREE, JOLTEON, SLOWBRO")],
+     "options": [("BUTTERFREE", "JYNX", "SLOWBRO"), ("KADABRA", "GOLDUCK", "HYPNO"),
+                 ("MR_MIME", "STARMIE", "KADABRA")]},
+    {"id": 33, "name": "Saffron Gym Psychic 4", "theme": "PSYCHIC_TYPE",
+     "keys": [("SAFFRON_GYM", "PSYCHIC_TR", 4, "52, STARMIE")],
+     "options": [("STARMIE",), ("ALAKAZAM",), ("EXEGGUTOR",)]},
+    {"id": 34, "name": "Sabrina", "theme": "PSYCHIC_TYPE", "leader": 6,
+     "keys": [("SAFFRON_GYM", "SABRINA", 1,
+               "$FF, 55, KADABRA, 55, MR_MIME, 55, GOLDUCK, 56, BUTTERFREE, 58, ALAKAZAM")],
+     # Psychic goes to slot 5's second move
+     "options": [("KADABRA", "MR_MIME", "GOLDUCK", "BUTTERFREE", "ALAKAZAM"),
+                 ("JYNX", "BUTTERFREE", "SLOWBRO", "KADABRA", "EXEGGUTOR"),
+                 ("BUTTERFREE", "KADABRA", "HYPNO", "SLOWBRO", "STARMIE")]},
+
+    # Cinnabar Gym: Fire
+    {"id": 35, "name": "Cinnabar Gym Super Nerd 9", "theme": "FIRE",
+     "keys": [("CINNABAR_GYM", "SUPER_NERD", 9, "55, GOLEM, PORYGON, NINETALES")],
+     "options": [("MAGMAR", "ELECTRODE", "NINETALES"), ("CHARIZARD", "FLAREON", "RAPIDASH"),
+                 ("RAPIDASH", "ARCANINE", "MAGMAR")]},
+    {"id": 36, "name": "Cinnabar Gym Super Nerd 10", "theme": "FIRE",
+     "keys": [("CINNABAR_GYM", "SUPER_NERD", 10, "53, FLAREON, KINGLER, TANGELA, DITTO")],
+     # three final stages and a weaker fourth, as the original's Ditto
+     "options": [("FLAREON", "MAGMAR", "RAPIDASH", "VULPIX"), ("ELECTRODE", "NINETALES", "CHARMELEON", "PONYTA"),
+                 ("ARCANINE", "CHARIZARD", "MAGMAR", "GROWLITHE")]},
+    {"id": 37, "name": "Cinnabar Gym Burglar 4", "theme": "FIRE",
+     "keys": [("CINNABAR_GYM", "BURGLAR", 4, "53, PERSIAN, PRIMEAPE, NINETALES")],
+     "options": [("RAPIDASH", "MAGMAR", "NINETALES"), ("ELECTRODE", "FLAREON", "CHARMELEON"),
+                 ("ARCANINE", "PONYTA", "CHARIZARD")]},
+    {"id": 38, "name": "Cinnabar Gym Burglar 5", "theme": "FIRE",
+     "keys": [("CINNABAR_GYM", "BURGLAR", 5, "58, MAGMAR")],
+     "options": [("MAGMAR",), ("ARCANINE",), ("CHARIZARD",)]},
+    {"id": 39, "name": "Cinnabar Gym Burglar 6", "theme": "FIRE",
+     "keys": [("CINNABAR_GYM", "BURGLAR", 6, "55, PINSIR, CHARIZARD")],
+     "options": [("MAGMAR", "CHARIZARD"), ("FLAREON", "RAPIDASH"), ("ELECTRODE", "NINETALES")]},
+    {"id": 40, "name": "Cinnabar Gym Firefighter 1", "theme": "FIRE",
+     "keys": [("CINNABAR_GYM", "FIREFIGHTER", 1, "55, RAPIDASH, TENTACRUEL")],
+     "options": [("RAPIDASH", "ELECTRODE"), ("ARCANINE", "MAGMAR"), ("FLAREON", "CHARIZARD")]},
+    {"id": 41, "name": "Cinnabar Gym Firefighter 2", "theme": "FIRE",
+     "keys": [("CINNABAR_GYM", "FIREFIGHTER", 2, "53, ELECTRODE, ARCANINE, BLASTOISE")],
+     "options": [("ELECTRODE", "ARCANINE", "CHARIZARD"), ("NINETALES", "FLAREON", "MAGMAR"),
+                 ("RAPIDASH", "MAGMAR", "ARCANINE")]},
+    {"id": 42, "name": "Blaine", "theme": "FIRE", "leader": 7,
+     "keys": [("CINNABAR_GYM", "BLAINE", 1,
+               "$FF, 59, NINETALES, 60, MAGMAR, 60, FLAREON, 61, RAPIDASH, 62, ARCANINE")],
+     # Fire Blast goes to slot 5's second move
+     "options": [("NINETALES", "MAGMAR", "FLAREON", "RAPIDASH", "ARCANINE"),
+                 ("ELECTRODE", "NINETALES", "RAPIDASH", "MAGMAR", "CHARIZARD"),
+                 ("MAGMAR", "CHARIZARD", "ARCANINE", "ELECTRODE", "FLAREON")]},
+
+    # Viridian Gym: Ground
+    {"id": 43, "name": "Viridian Gym Cooltrainer 1", "theme": "GROUND",
+     "keys": [("VIRIDIAN_GYM", "COOLTRAINER_M", 1, "55, PARASECT, NIDOKING")],
+     "options": [("MAROWAK", "NIDOKING"), ("DODRIO", "GOLEM"), ("SANDSLASH", "KINGLER")]},
+    {"id": 44, "name": "Viridian Gym Cooltrainer 9", "theme": "GROUND",
+     "keys": [("VIRIDIAN_GYM", "COOLTRAINER_M", 9, "55, SANDSLASH, DUGTRIO")],
+     "options": [("SANDSLASH", "DUGTRIO"), ("NIDOQUEEN", "MAROWAK"), ("ONIX", "RHYDON")]},
+    {"id": 45, "name": "Viridian Gym Cooltrainer 10", "theme": "GROUND",
+     "keys": [("VIRIDIAN_GYM", "COOLTRAINER_M", 10, "58, SNORLAX")],
+     "options": [("RHYDON",), ("GOLEM",), ("KINGLER",)]},
+    {"id": 46, "name": "Viridian Gym Blackbelt 6", "theme": "GROUND",
+     "keys": [("VIRIDIAN_GYM", "BLACKBELT", 6, "56, HITMONLEE, HITMONCHAN")],
+     "options": [("MAROWAK", "DUGTRIO"), ("GOLEM", "SANDSLASH"), ("NIDOKING", "DODRIO")]},
+    {"id": 47, "name": "Viridian Gym Blackbelt 7", "theme": "GROUND",
+     "keys": [("VIRIDIAN_GYM", "BLACKBELT", 7, "58, FEAROW")],
+     "options": [("DODRIO",), ("MAROWAK",), ("NIDOQUEEN",)]},
+    {"id": 48, "name": "Viridian Gym Blackbelt 8", "theme": "GROUND",
+     "keys": [("VIRIDIAN_GYM", "BLACKBELT", 8, "55, CLOYSTER, GOLEM, PRIMEAPE")],
+     "options": [("GOLEM", "KINGLER", "MAROWAK"), ("RHYDON", "NIDOKING", "NIDOQUEEN"),
+                 ("SANDSLASH", "ONIX", "DODRIO")]},
+    {"id": 49, "name": "Viridian Gym Tamer 3", "theme": "GROUND",
+     "keys": [("VIRIDIAN_GYM", "TAMER", 3, "58, RHYDON")],
+     "options": [("RHYDON",), ("NIDOKING",), ("MAROWAK",)]},
+    {"id": 50, "name": "Viridian Gym Tamer 4", "theme": "GROUND",
+     "keys": [("VIRIDIAN_GYM", "TAMER", 4, "55, ARBOK, TAUROS")],
+     "options": [("NIDOQUEEN", "DODRIO"), ("KINGLER", "SANDSLASH"), ("RHYDON", "MAROWAK")]},
+    {"id": 51, "name": "Giovanni (Gym)", "theme": "GROUND", "leader": 8,
+     "keys": [("VIRIDIAN_GYM", "GIOVANNI", 3,
+               "$FF, 62, KINGLER, 61, DODRIO, 61, DUGTRIO, 62, NIDOQUEEN, 62, NIDOKING, 64, RHYDON")],
+     # Earthquake goes to slot 6's second move
+     "options": [("KINGLER", "DODRIO", "DUGTRIO", "NIDOQUEEN", "NIDOKING", "RHYDON"),
+                 ("MAROWAK", "SANDSLASH", "GOLEM", "DUGTRIO", "KINGLER", "NIDOKING"),
+                 ("SANDSLASH", "DODRIO", "NIDOKING", "MAROWAK", "KINGLER", "GOLEM"),
+                 ("DUGTRIO", "KINGLER", "MAROWAK", "SANDSLASH", "NIDOQUEEN", "RHYDON")]},
+
+    # Elite Four: a matching ace and at least three matching slots
+    {"id": 52, "name": "Lorelei", "theme": "ICE", "rule": "core", "leader": 9,
+     "keys": [("LORELEIS_ROOM", "LORELEI", 1,
+               "$FF, 62, DEWGONG, 63, CLOYSTER, 63, SLOWBRO, 62, JYNX, 63, VAPOREON, 66, LAPRAS")],
+     # four Ice types in all, with aquatic support
+     "options": [("DEWGONG", "CLOYSTER", "SLOWBRO", "JYNX", "VAPOREON", "LAPRAS"),
+                 ("STARMIE", "DEWGONG", "JYNX", "TENTACRUEL", "LAPRAS", "CLOYSTER"),
+                 ("SLOWBRO", "CLOYSTER", "POLIWRATH", "JYNX", "GOLDUCK", "LAPRAS")]},
+    {"id": 53, "name": "Bruno", "theme": "FIGHTING", "rule": "core", "leader": 10,
+     "keys": [("BRUNOS_ROOM", "BRUNO", 1,
+               "$FF, 63, HITMONCHAN, 63, HITMONLEE, 69, ONIX, 64, FEAROW, 64, PRIMEAPE, 67, MACHAMP")],
+     # slot 3, at 69, stays a bulky physical support
+     "options": [("HITMONCHAN", "HITMONLEE", "ONIX", "FEAROW", "PRIMEAPE", "MACHAMP"),
+                 ("PINSIR", "HITMONLEE", "GOLEM", "POLIWRATH", "FEAROW", "MACHAMP"),
+                 ("MACHAMP", "PINSIR", "RHYDON", "ELECTABUZZ", "PRIMEAPE", "HITMONLEE")]},
+    {"id": 54, "name": "Agatha", "theme": "GHOST", "rule": "core", "leader": 11,
+     "keys": [("AGATHAS_ROOM", "AGATHA", 1,
+               "$FF, 63, MAROWAK, 63, MR_MIME, 64, NINETALES, 65, ARBOK, 65, TANGELA, 68, GENGAR")],
+     # Gengar is the only Ghost ace fit for 68; TeamMoves gives slot 6 Thunderbolt
+     "options": [("MAROWAK", "MR_MIME", "NINETALES", "ARBOK", "TANGELA", "GENGAR"),
+                 ("NINETALES", "GOLBAT", "MAROWAK", "HYPNO", "MR_MIME", "GENGAR"),
+                 ("MUK", "MAROWAK", "JYNX", "NINETALES", "WEEZING", "GENGAR")]},
+
+    # Giovanni before the Gym, Oak and the Chief: no type theme
+    {"id": 55, "name": "Giovanni (Hideout)", "theme": None,
+     "keys": [("ROCKET_HIDEOUT_B4F", "GIOVANNI", 1, "$FF, 37, SANDSLASH, 35, RHYHORN, 35, DODRIO, 38, KANGASKHAN")],
+     # a physical threat and Rocket identity
+     "options": [("SANDSLASH", "RHYHORN", "DODRIO", "KANGASKHAN"), ("DUGTRIO", "GRAVELER", "PERSIAN", "NIDOKING"),
+                 ("NIDOQUEEN", "RHYHORN", "ARBOK", "KANGASKHAN")]},
+    {"id": 56, "name": "Giovanni (Silph Co.)", "theme": None,
+     "keys": [("SILPH_CO_11F", "GIOVANNI", 2, "$FF, 52, NIDOKING, 53, KANGASKHAN, 53, KINGLER, 55, NIDOQUEEN")],
+     "options": [("NIDOKING", "KANGASKHAN", "KINGLER", "NIDOQUEEN"), ("DUGTRIO", "PERSIAN", "RHYDON", "NIDOKING"),
+                 ("MAROWAK", "KANGASKHAN", "GOLEM", "NIDOQUEEN")]},
+    {"id": 57, "name": "Prof. Oak", "theme": None, "starter": "oak",
+     "keys": [("CERULEAN_CAVE_2F", "PROF_OAK", 1,
+               "$FE, 70, FLOATING_MAGNETON, 71, TAUROS, 72, EXEGGUTOR, 73, ARCANINE, 74, VENUSAUR, 75 + 128, GYARADOS"),
+              ("CERULEAN_CAVE_2F", "PROF_OAK", 2,
+               "$FE, 70, FLOATING_MAGNETON, 71, TAUROS, 72, EXEGGUTOR, 73, ARCANINE, 74, CHARIZARD, 75 + 128, GYARADOS"),
+              ("CERULEAN_CAVE_2F", "PROF_OAK", 3,
+               "$FE, 70, FLOATING_MAGNETON, 71, TAUROS, 72, EXEGGUTOR, 73, ARCANINE, 74, BLASTOISE, 75 + 128, GYARADOS")],
+     # his Magneton and the remaining ball stay; no starter line in support
+     "options": [(KEEP, "TAUROS", "EXEGGUTOR", "ARCANINE", KEEP, "GYARADOS"),
+                 (KEEP, "TAUROS", "VILEPLUME", "NINETALES", KEEP, "CLOYSTER"),
+                 (KEEP, "SNORLAX", "JOLTEON", "RHYDON", KEEP, "DRAGONITE")]},
+    {"id": 58, "name": "Secret Lab Chief", "theme": None, "leader": 13,
+     "keys": [("SECRET_LAB", "CHIEF", 1,
+               "$FE, 70 + 128, JOLTEON, 70 + 128, KABUTOPS, 70 + 128, ALAKAZAM, 72, GOLBAT, 73 + 128, TENTACRUEL")],
+     "options": [("JOLTEON", "KABUTOPS", "ALAKAZAM", "GOLBAT", "TENTACRUEL"),
+                 ("ELECTRODE", "OMASTAR", "GENGAR", "AERODACTYL", "DEWGONG"),
+                 ("MAGNETON", "AERODACTYL", "EXEGGUTOR", "VENOMOTH", "STARMIE")]},
 ]
 STARTER_KINDS = {None: 0, "rival": 1, "oak": 2}
 # R3 leaves custom moveset parties alone; only these may take a themed lineup
@@ -152,8 +397,9 @@ def check(encounters=None, parties_text=None, objects=None):
     for tests: objects maps a lower-case map name to (objects, script) text."""
     sys.path.insert(0, str(ROOT / "tools"))
     import generate_species_pool as gen
-    from randogen.rosters_survey import moves_at
+    from randogen.rosters_survey import moves_at, reach_levels
     encounters = ENCOUNTERS if encounters is None else encounters
+    reach = reach_levels()
     files = gen.parse_base_stat_files()
     types = gen.parse_species_types(files)
     moves = gen.parse_moves()
@@ -241,6 +487,10 @@ def check(encounters=None, parties_text=None, objects=None):
                     if sp not in types:
                         problems.append(f"{at}: {sp} is no ordinary species")
                         continue
+                    first = reach(sp)  # a level, or "stone"/"trade": those fit any level
+                    if isinstance(first, int) and party.mons[s][0] is not None and first > party.mons[s][0]:
+                        problems.append(f"{at}: {sp} at level {party.mons[s][0]}, "
+                                        f"before its line reaches it at {first}")
                     if s in o["moves"]:
                         got = list(o["moves"][s])
                         named = [x for x in got if x != "NO_MOVE"]
@@ -270,6 +520,28 @@ def check(encounters=None, parties_text=None, objects=None):
         if missing:
             problems.append(f"{m}: trainers with no encounter: {missing}")
     return problems
+
+
+def report():
+    """Each option's base stat total against the party's own, for balance
+    review: tools/randogen/rosters.py prints it."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import generate_species_pool as gen
+    totals = {}
+    for path in gen.parse_base_stat_files().values():
+        text = path.read_text()
+        stats = re.search(r"^\s*db\s+(\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*\d+)\s*$", text, re.M)
+        totals[re.search(r"db\s+DEX_(\w+)", text).group(1)] = sum(map(int, stats.group(1).split(",")))
+    parties = parse_parties()
+    print("base stat totals (hp atk def spd spc) against the party's own; "
+          "special forms count 0")
+    for enc in ENCOUNTERS:
+        _, cls, number, _ = enc["keys"][0]
+        own = [sp for _, sp in parties[(cls, number)].mons]
+        base = sum(totals.get(sp, 0) for sp in own)
+        deltas = [sum(totals.get(sp or o, 0) for sp, o in zip(option(opt)["slots"], own)) - base
+                  for opt in enc["options"]]
+        print(f"  {enc['id']:>2} {enc['name']:<28} {base:>5}  " + " ".join(f"{d:+d}" for d in deltas))
 
 
 def emit():
@@ -323,3 +595,10 @@ def emit():
               "; mask of slots with authored moves, then four moves for each of those"]
     lines += lineup_lines + [""]
     return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT / "tools"))
+    found = check()
+    print("\n".join(found) or "no problems")
+    report()
