@@ -60,6 +60,9 @@ def _strong_mon(emu: Emulator, moves: tuple[str, ...]) -> None:
         mon[8 + i] = MOVES[name]
         mon[29 + i] = 30
     mon[12:14] = emu.read_block("wPlayerID", 2)  # its own trainer's, so it obeys
+    # level 100's experience on Mewtwo's Slow curve (5/4 n^3), so winning
+    # experience doesn't recompute its level from nothing
+    mon[14:17] = (5 * 100 ** 3 // 4).to_bytes(3, "big")
     mon[27:29] = b"\xff\xff"
     mon[33] = 100
     for i in range(5):
@@ -198,6 +201,49 @@ def test_lance_themed_team_and_pp(rom_path: Path, base_sram: bytes) -> None:
         assert pp == full, f"lead's PP at send-out {pp}, its moves' PP {full}"
 
 
+def _beat_brock(rom_path: Path, base_sram: bytes, flags: int) -> dict:
+    """Beat Brock from a save with these settings and talk on until he's done;
+    what the win changed."""
+    from .helpers import read_bag_items, read_money, set_money
+    patch = {"wRandoFlags": flags}
+    with Emulator(rom_path) as emu:
+        _enter_battle(emu, base_sram, "PEWTER_GYM", ("EARTHQUAKE",), (4, 2, Button.UP), patch=patch)
+        team = list(emu.read_block("wEnemyPartySpecies", emu.read_u8("wEnemyPartyCount")))
+        set_money(emu, 1000)
+        for _ in range(12):
+            if emu.read_u8("wIsInBattle") == 0:
+                break
+            try:
+                _use_move(emu, 0)
+            except TimeoutError:
+                emu.press(Button.A, hold=4, gap=12)
+        assert emu.read_u8("wIsInBattle") == 0, "Brock's battle never ended"
+        for _ in range(60):
+            emu.press(Button.A, hold=4, gap=10)
+        emu.tick(60)
+        return {
+            "team": team,
+            "won": read_money(emu) - 1000,
+            "badges": emu.read_u8("wObtainedBadges"),
+            "events": emu.read_block("wEventFlags", 320),
+            "bag": read_bag_items(emu),
+            "map": emu.cur_map(),
+        }
+
+
+def test_brock_win_as_with_trainers_off(rom_path: Path, base_sram: bytes) -> None:
+    """Beating a themed Brock pays, badges and rewards exactly as beating
+    his original team does."""
+    themed = _beat_brock(rom_path, base_sram, 0xFF)
+    original = _beat_brock(rom_path, base_sram, 0xFF & ~(1 << 4))  # RANDO_TRAINERS
+    assert themed["team"] != original["team"], "seed ABCD's Brock should be themed"
+    assert themed["badges"] & 1, "no Boulder Badge"
+    assert themed["won"] > 0, "no payout"
+    for field in ("won", "badges", "events", "bag", "map"):
+        assert themed[field] == original[field], (
+            f"{field} after a themed win {themed[field]!r}, after the original {original[field]!r}")
+
+
 # Saves from each release, as test_save_compat builds them, continued into
 # Brock's fight: (name, seed, flags, format, extension, rosters state). The
 # harness state is the one whose teams these settings give: teams follow
@@ -232,4 +278,5 @@ def _save_copy_test(name, seed, flags, fmt, extension, state):
 TESTS = [
     test_brock_themed_team_and_pp,
     test_lance_themed_team_and_pp,
+    test_brock_win_as_with_trainers_off,
 ] + [_save_copy_test(*copy) for copy in SAVE_COPIES]
