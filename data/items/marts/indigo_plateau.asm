@@ -1,4 +1,4 @@
-IndigoPlateauLobbyClerkText:
+IndigoPlateauLobbyClerkText:: ; PureRGBnote: CHANGED: exported for the randomizer's shop table
 	script_mart \
 	HYPER_POTION, \
 	MAX_POTION, \
@@ -19,7 +19,7 @@ IndigoGymGuideShop:
 	MAX_ELIXER, \
 	MAX_ETHER
 
-IndigoGymGuideSonShop1:
+IndigoGymGuideSonShop1:: ; PureRGBnote: CHANGED: exported for the randomizer's shop table
 	script_mart \
 	TM_ICE_BEAM, \
 	TM_THUNDERBOLT, \

@@ -480,6 +480,7 @@ INCLUDE "engine/events/predef_text.asm"
 INCLUDE "engine/randomizer/randomizer.asm"
 INCLUDE "engine/randomizer/generate.asm"
 INCLUDE "engine/randomizer/settings.asm"
+INCLUDE "engine/randomizer/shops.asm"
 
 SECTION "Silph Card Key Scripts", ROMX
 

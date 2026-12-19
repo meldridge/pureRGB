@@ -897,7 +897,9 @@ def write_outputs(args, lines, pool, starter_sets):
         f"DEF RANDO_DATA_FINGERPRINT EQU ${binascii.crc_hqx(tables.encode(), 0):04X}",
         "",
     ])
-    outputs = {OUT: tables, OUT_CONSTANTS: constants}
+    import rando_shops
+    # shop stock isn't cached, so it stays out of the fingerprint
+    outputs = {OUT: tables, OUT_CONSTANTS: constants, rando_shops.OUT: rando_shops.emit()}
     mismatch = False
     for path, generated in outputs.items():
         if args.check:

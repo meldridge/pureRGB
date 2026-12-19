@@ -215,6 +215,10 @@ DisplayPokemartDialogue::
 DisplayPokemartNoGreeting:: ; PureRGBnote: ADDED: show pokemart without the "welcome!" dialogue first, allows vendors to say something else beforehand.
 	inc hl
 	call LoadItemList
+	; PureRGBnote: ADDED: randomizer mode. The list's bank, read before the far call switches away.
+	ldh a, [hLoadedROMBank]
+	ld e, a
+	callfar RandoShuffleShop
 	ld a, PRICEDITEMLISTMENU
 	ld [wListMenuID], a
 	homecall DisplayPokemartDialogue_
