@@ -14,6 +14,7 @@ Freeze the fixture once, from the released R3 ROM:
 
 import hashlib
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -28,6 +29,12 @@ STATES = {"ordinary": None, "on": (), "no STARTERS": ("RANDO_STARTERS",),
 TRAINERS_OFF = ("ordinary", "no TRAINERS", "neither")
 # seeds for checking variety across games
 VARIETY_SEEDS = ("AAAA", "GREEN", "B", "ZZZZZZZZ", "SEED1", "PEWTER", "LANCE", "Q7")
+# (seed, state) games the themed checks look at
+THEMED_GAMES = ([(s, "on") for s in VARIETY_SEEDS]
+                + [(s, "no STARTERS") for s in VARIETY_SEEDS[:3]])
+# with the variety seeds, these field every option of every themed fight
+# (TRAINERS and STARTERS on); found with --option-seeds
+OPTION_SEEDS = ("OPT1", "OPT2", "OPT3", "OPT7", "OPT12")
 
 # The eight badge Gyms: map, leader number, default type, leader party, others.
 GYMS = [
@@ -140,6 +147,15 @@ class Rosters:
         self.index = {n: i for i, n in parse_species_constants().items()}
         self.name = parse_species_constants()
         self.templates = {}
+        self.themed_cache = {}
+
+    def themed(self, f, seed, state="on"):
+        """The party bytes for fight f with TRAINERS on; kept, since several
+        tests look at the same games."""
+        k = (key(f), seed, state)
+        if k not in self.themed_cache:
+            self.themed_cache[k] = self.run(f, state, seed)[0]
+        return self.themed_cache[k]
 
     def template(self, state, seed=SEED):
         off = STATES[state]
@@ -265,6 +281,124 @@ def leak_test(r, fixture, check):
         data, _ = r.run(then, "on", cpu=cpu)
         check(f"rosters: after {key(first)}, {key(then)} is as R3 built it",
               digest(data) == parties[key(then)]["on"], r.describe(data))
+
+
+# Training sessions: map, then the opponents its script picks from (party 1)
+TRAINING = [("VERMILION_FITNESS_CLUB", ("FITNESS_GIRL", "SPRINTER", "SAILOR", "BEAUTY")),
+            ("CELADON_BACK_ALLEY", ("BIKER", "CUE_BALL", "ROCKER", "GAMBLER")),
+            ("FIGHTING_DOJO", ("BLACKBELT", "FIST_FIGHTER", "TAMER", "COOLTRAINER_F"))]
+
+
+def exclusions_test(r, check):
+    """Training sessions, link battles and wild battles stay as R3 has them
+    with TRAINERS on: R4 picks no lineup and changes nothing."""
+    from emutest.helpers import parse_asm_constants
+    s = r.syms
+    event = parse_asm_constants("constants/event_constants.asm")["EVENT_IN_FITNESS_BATTLE"]
+    flag = s["wEventFlags"][1] + event // 8
+
+    def run(f, state, training=False, link=0):
+        cpu = Cpu(r.rom, s["ReadTrainer"][0])
+        cpu.ram[:] = r.template(state).ram
+        r.setup(cpu, f)
+        cpu.ram[s["wLinkState"][1]] = link
+        if training:
+            cpu.ram[flag] |= 1 << event % 8
+            cpu.ram[s["wFitnessOpponentLevel"][1]] = 40
+            cpu.ram[s["wFitnessOpponentMonCount"][1]] = 3
+        cpu.ram[s["sRandoRoster"][1]:s["sRandoRoster"][1] + 2] = b"\xAB\xCD"
+        cpu.run(s["ReadTrainer"][1])
+        roster = cpu.ram[s["sRandoRoster"][1]:s["sRandoRoster"][1] + 2]
+        return r.party(cpu), bytes(roster)
+
+    def allowed(label):
+        bank, addr = s[label]
+        at = bank * 0x4000 + addr - 0x4000
+        return set(r.rom[at:at + 32])
+
+    # Training picks its Pokemon with Random, which on binjgb reads the
+    # divider, so the check is what R3 does rather than the same bytes: no
+    # lineup, and only the site's own Pokemon, unchanged, at the chosen level.
+    sites = {"VERMILION_FITNESS_CLUB": "VermilionFitnessClubAllowedPokemon",
+             "CELADON_BACK_ALLEY": "CeladonBackAlleyAllowedPokemon"}
+    changed = []
+    sessions = [fight(m, c, 1) for m, classes in TRAINING for c in classes]
+    # Celadon Gym's Beauty 1 is a themed fight: as a training opponent on the
+    # Gym's own map only the training check keeps it out
+    for f in sessions + [fight("CELADON_GYM", "BEAUTY", 1)]:
+        data, roster = run(f, "on", training=True)
+        mons = r.mons(data)
+        pool = allowed(sites.get(f["map"], "FightingDojoAllowedPokemon"))
+        if (roster != b"\0\0" or len(mons) != 3
+                or any(sp not in pool or lv != 40 for sp, lv, _, _ in mons)):
+            changed.append(f"{key(f)}: {r.describe(data)}")
+    check(f"rosters: {len(sessions) + 1} training sessions pick no lineup and field their own Pokemon",
+          not changed, "; ".join(changed[:4]))
+    _, roster = run(fight("CELADON_GYM", "BEAUTY", 1), "on")
+    check("rosters: the same Beauty outside training does pick a lineup", roster != b"\0\0")
+
+    brock = fight("PEWTER_GYM", "BROCK", 1, 1)
+    on, roster = run(brock, "on", link=1)
+    off, _ = run(brock, "no TRAINERS", link=1)
+    check("rosters: a link battle reads no trainer party, TRAINERS on or off",
+          on == off and roster == b"\xAB\xCD")
+
+    callers = [str(p.relative_to(ROOT)) for p in ROOT.glob("**/*.asm")
+               if "RandoRemapPartySpecies" in p.read_text(errors="ignore")
+               and p.name not in ("trainers.asm",)]
+    check("rosters: only ReadTrainer remaps party species, so wild battles never see a lineup",
+          callers == ["engine/battle/read_trainer_party.asm"], f"{callers}")
+
+
+def determinism_test(r, fixture, check):
+    """A seed fields the same teams however the game reaches the fight: each
+    fight twice in a row, all of them in reverse order on one machine with
+    an Arena fight after each, after the cached tables are thrown away, and
+    with each unrelated setting changed."""
+    s = r.syms
+
+    def read(data):
+        """The bytes the game reads: a bigger party before leaves its
+        species past the list's terminator, as in the ordinary game."""
+        end = 2 + data[0]
+        return data[:end] + bytes(8 - end) + data[8:]
+
+    fights = targets()
+    fresh = {key(f): r.themed(f, SEED) for f in fights}
+    arena = [f for f in controls() if f["map"] == "CHAMP_ARENA"]
+    differ, cpu = [], None
+    for i, f in enumerate(reversed(fights)):
+        for _ in range(2):
+            data, cpu = r.run(f, "on", SEED, cpu)
+            if read(data) != read(fresh[key(f)]):
+                differ.append(key(f))
+        a = arena[i % len(arena)]
+        data, cpu = r.run(a, "on", SEED, cpu)
+        if digest(read(data)) != fixture["parties"][key(a)]["on"]:
+            differ.append(key(a))
+    check("rosters: on one machine, each fight twice in reverse order with Arena fights "
+          "between, all as on a fresh one", not differ, f"{differ[:6]}")
+
+    def machine(template, change):
+        cpu = Cpu(r.rom, s["ReadTrainer"][0])
+        cpu.ram[:] = template.ram
+        change(cpu)
+        return cpu
+
+    def same_teams(template, change):
+        return [key(f) for f in fights
+                if r.run(f, "on", SEED, machine(template, change))[0] != fresh[key(f)]]
+
+    at = s["sRandoCacheKey"][1]
+    cleared = same_teams(r.template("on"), lambda cpu: cpu.ram.__setitem__(slice(at, at + 11), bytes(11)))
+    check("rosters: after the cached tables are thrown away, the same teams", not cleared, f"{cleared[:6]}")
+    others = [name for name in RANDO_FLAG_BITS if name not in ("RANDO_TRAINERS", "RANDO_STARTERS")]
+    for name in others:
+        changed = same_teams(primed(r.rom, s, SEED, [name]), lambda cpu: None)
+        check(f"rosters: with {name} off, the same teams", not changed, f"{changed[:6]}")
+    flags2 = s["wRandoFlags2"][1]
+    changed = same_teams(r.template("on"), lambda cpu: cpu.ram.__setitem__(flags2, SHOPS_BIT))
+    check("rosters: with RANDO_SHOPS on, the same teams", not changed, f"{changed[:6]}")
 
 
 # R4 expectations the ROM doesn't meet yet: TODO until they pass.
@@ -430,10 +564,11 @@ def generator_test(check):
 
 
 def themed_test(r, check):
-    """Every target fight, TRAINERS on, over the variety seeds: it fields one
-    of its encounter's options (the starter slots aside), keeps the party's
-    levels and palettes, has no species twice, still gets its leader's or
-    class's special move, and varies between seeds."""
+    """Every target fight, TRAINERS on, over the variety seeds with STARTERS
+    on and some with it off: it fields one of its encounter's options (the
+    starter slots aside), keeps the party's levels and palettes, has no
+    species twice, still gets its leader's or class's special move, and
+    varies between seeds."""
     from randogen import rosters as source
     parties = source.parse_parties()
     lone, team = source.parse_special_moves()
@@ -455,9 +590,10 @@ def themed_test(r, check):
             allowed.append([sp or orig for sp, orig in zip(o["slots"], own)])
         ordinary = r.mons(r.run(f, "ordinary")[0])
         seen = set()
-        for seed in VARIETY_SEEDS:
-            mons = r.mons(r.run(f, "on", seed)[0])
+        for seed, state in THEMED_GAMES:
+            mons = r.mons(r.themed(f, seed, state))
             names = [r.name.get(sp) for sp, _, _, _ in mons]
+            seed = f"{seed} ({state})"
             # the starter slot (the rival's last, Oak's fifth) follows STARTERS
             starter = {"rival": len(own) - 1, "oak": 4}.get(enc.get("starter"))
             fixed = [i for i in range(len(own)) if i != starter]
@@ -490,6 +626,234 @@ def themed_test(r, check):
           "; ".join(problems["moves"][:5]))
     check("rosters: every themed fight varies over the variety seeds", not problems["variety"],
           f"{problems['variety']}")
+
+
+def starter_slot_test(r, check):
+    """In the themed Champion and Oak fights, the starter slot is the
+    seed's starter for the right ball, at the stage the party has there,
+    with STARTERS on; with it off, the party's own species."""
+    import generate_species_pool as gen
+    evolves = gen.parse_evolutions()
+
+    def evolve(species, times):
+        name = r.name[species]
+        for _ in range(times):
+            name = evolves.get(gen.flatten(name)) or name
+        return r.index[name]
+
+    base = {r.index[n]: (r.index[n], 0) for n in ("CHARMANDER", "SQUIRTLE", "BULBASAUR")}
+    for sp, _ in list(base.values()):
+        for stage in (1, 2):
+            base[evolve(sp, stage)] = (sp, stage)
+    wrong, seen = [], 0
+    for f in targets():
+        if f["class"] == "RIVAL3":
+            slot, ball = None, f["rival"]
+        elif f["class"] == "PROF_OAK":
+            slot, ball = 4, 6 - f["player"] - f["rival"]
+        else:
+            continue
+        ordinary = r.mons(r.run(f, "ordinary")[0])
+        slot = len(ordinary) - 1 if slot is None else slot
+        _, stage = base[ordinary[slot][0]]
+        for seed, state in THEMED_GAMES:
+            got = r.mons(r.themed(f, seed, state))[slot][0]
+            if state == "on":
+                at = r.syms["sRandoStarters"][1]
+                starters = r.template("on", seed).ram[at:at + 3]
+                want = evolve(starters[ball - 1], stage)
+            else:
+                want = ordinary[slot][0]
+            seen += 1
+            if got != want:
+                wrong.append(f"{key(f)} {seed} ({state}): {r.name.get(got)}, not {r.name.get(want)}")
+    check(f"rosters: themed Champion and Oak fields his starter at its stage ({seen} games)",
+          seen and not wrong, "; ".join(wrong[:5]))
+
+
+class Expected:
+    """A themed party's bytes as the sources say they should be, built
+    without the ROM's selector. A slot keeping its species is the ordinary
+    party's slot byte for byte. A changed slot keeps the ordinary slot's
+    level, palette, DVs and stat experience, and takes its species' types,
+    stats, experience and moves: the moves it knows at that level, with the
+    leader's or class's special move written over them as ReadTrainer
+    does."""
+
+    def __init__(self, r):
+        import generate_species_pool as gen
+        from randogen import rosters as source
+        from randogen.rosters_survey import moves_at
+        self.r, self.moves_at, self.flatten = r, moves_at, gen.flatten
+        files = gen.parse_base_stat_files()
+        self.level1 = gen.parse_level1_moves(files)
+        self.learnsets = gen.parse_learnsets()
+        type_ids = {name: int(n, 16) for name, n in re.findall(
+            r"^\s*const (\w+)\s*;\s*\$([0-9A-Fa-f]+)",
+            (ROOT / "constants/type_constants.asm").read_text(), re.M)}
+        growth = [tuple(int(n) for n in row) for row in re.findall(
+            r"^\s*growth_rate\s+(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)",
+            (ROOT / "data/growth_rates.asm").read_text(), re.M)]
+        growth_ids = re.findall(r"^\s*const (GROWTH_\w+)",
+                                (ROOT / "constants/pokemon_data_constants.asm").read_text(), re.M)
+        self.base, self.types, self.growth = {}, {}, {}
+        for path in files.values():
+            text = path.read_text()
+            dex = re.search(r"db\s+DEX_(\w+)", text).group(1)
+            self.growth[dex] = growth[growth_ids.index(re.search(r"db\s+(GROWTH_\w+)", text).group(1))]
+            self.base[dex] = [int(n) for n in re.search(
+                r"^\s*db\s+(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)", text, re.M).groups()]
+            t1, t2 = re.search(r"db\s+([A-Z_]+)\s*,\s*([A-Z_]+)\s*;\s*type", text).groups()
+            self.types[dex] = (type_ids[t1], type_ids[t2])
+        self.move = {name: int(n, 16) for name, n in re.findall(
+            r"^\s*const (\w+)\s*;\s*([0-9a-fA-F]+)",
+            (ROOT / "constants/move_constants.asm").read_text(), re.M)}
+        self.pp = {self.move[name]: int(pp) for name, pp in re.findall(
+            r"^\s*move\s+(\w+),\s*\w+,\s*\d+,\s*\w+,\s*\d+,\s*(\d+)",
+            (ROOT / "data/moves/moves.asm").read_text(), re.M)}
+        self.pp[0] = 0
+        self.parties = source.parse_parties()
+        self.lone, self.team = source.parse_special_moves()
+
+    def special(self, f, slot):
+        """(move index, move id) ReadTrainer writes over slot, or None."""
+        if self.parties[(f["class"], f["party"])].form not in ("$FF", "$FE"):
+            return None
+        if 1 <= f["leader"] <= len(self.lone):
+            s, index, m = self.lone[f["leader"] - 1]
+        elif f["class"] in self.team:
+            s, index, m = 5, 1, self.team[f["class"]]
+        else:
+            return None
+        return (index, self.move[m]) if s == slot else None
+
+    def slot(self, f, i, species, ordinary):
+        """The 44 bytes slot i should hold with species in it; ordinary is
+        that slot's bytes in the ordinary game."""
+        name = self.r.name[species]
+        if species == ordinary[0]:
+            return bytes(ordinary)
+        level = ordinary[33]
+        moves = self.moves_at(self.level1.get(name, []), self.learnsets[self.flatten(name)], level)
+        moves = [self.move[m] for m in moves] + [0] * (4 - len(moves))
+        # the special move is written over a learned one but keeps its PP,
+        # as in the ordinary game; battle reloads PP from the moves
+        pp = bytes(self.pp[m] for m in moves)
+        if special := self.special(f, i):
+            moves[special[0]] = special[1]
+        dvs = ordinary[27:29]
+        dv = [dvs[0] >> 4, dvs[0] & 15, dvs[1] >> 4, dvs[1] & 15]  # atk def spd spc
+        dv = [sum((d & 1) << (3 - n) for n, d in enumerate(dv))] + dv  # hp from the low bits
+        stats = []
+        for n, (base, d) in enumerate(zip(self.base[name], dv)):
+            statexp = int.from_bytes(ordinary[17 + 2 * n:19 + 2 * n], "big")
+            bonus = (math.isqrt(statexp - 1) + 1 if statexp else 0) // 4
+            stat = ((base + d) * 2 + bonus) * level // 100
+            stats.append(stat + (level + 10 if n == 0 else 5))
+        a, b, c, d, e = self.growth[name]
+        exp = a * level ** 3 // b + c * level ** 2 + d * level - e
+        out = bytearray(ordinary)
+        out[0] = species
+        out[1:3] = stats[0].to_bytes(2, "big")
+        out[5:7] = bytes(self.types[name])
+        out[8:12] = bytes(moves)
+        out[14:17] = exp.to_bytes(3, "big")
+        out[29:33] = pp
+        out[34:44] = b"".join(s.to_bytes(2, "big") for s in stats)
+        return bytes(out)
+
+
+def struct_fields(a, b):
+    """Names of the party struct fields where a and b differ."""
+    fields = (("species", 0, 1), ("hp", 1, 3), ("types", 5, 7), ("palette", 7, 8),
+              ("moves", 8, 12), ("exp", 14, 17), ("statexp", 17, 27), ("dvs", 27, 29),
+              ("pp", 29, 33), ("level", 33, 34), ("stats", 34, 44))
+    covered = {i for _, lo, hi in fields for i in range(lo, hi)}
+    out = [name for name, lo, hi in fields if a[lo:hi] != b[lo:hi]]
+    out += [f"byte {i}" for i in range(44) if i not in covered and a[i] != b[i]]
+    return out
+
+
+def options_fielded(r, f, enc, data):
+    """Indexes of enc's options that fight f's party bytes match, the
+    starter slot aside."""
+    from randogen import rosters as source
+    own = [sp for _, sp in source.parse_parties()[(f["class"], f["party"])].mons]
+    starter = {"rival": len(own) - 1, "oak": 4}.get(enc.get("starter"))
+    names = [r.name.get(sp) for sp, _, _, _ in r.mons(data)]
+    out = []
+    for n, o in enumerate(map(source.option, enc["options"])):
+        want = [sp or orig for sp, orig in zip(o["slots"], own)]
+        if len(names) == len(want) and all(names[i] == want[i] for i in range(len(own)) if i != starter):
+            out.append(n)
+    return out
+
+
+def options_test(r, check):
+    """The variety and option seeds between them field every option of every
+    themed fight, and each party is, byte for byte, what Expected builds
+    from the option it fields."""
+    from randogen import rosters as source
+    exp = Expected(r)
+    encounter = {f"{m}:{c}:{n}": enc for enc in source.ENCOUNTERS for m, c, n, _ in enc["keys"]}
+    missing, wrong, ambiguous = [], [], []
+    for f in targets():
+        k = key(f)
+        enc = encounter[k]
+        ordinary = r.run(f, "ordinary")[0]
+        reached = set()
+        for seed, state in THEMED_GAMES + [(s, "on") for s in OPTION_SEEDS]:
+            data = r.themed(f, seed, state)
+            seed = f"{seed} ({state})"
+            fielded = options_fielded(r, f, enc, data)
+            if len(fielded) != 1:
+                ambiguous.append(f"{k} {seed}: options {fielded}")
+                continue
+            reached.add(fielded[0])
+            for i in range(data[0]):
+                got = data[8 + 44 * i:8 + 44 * (i + 1)]
+                want = exp.slot(f, i, got[0], ordinary[8 + 44 * i:8 + 44 * (i + 1)])
+                if got != want:
+                    wrong.append(f"{k} {seed} slot {i + 1} {r.name[got[0]]}: "
+                                 + ", ".join(struct_fields(got, want)))
+        missing += [f"{k} option {n + 1}" for n in range(len(enc["options"])) if n not in reached]
+    check("rosters: each themed party fields exactly one of its options",
+          not ambiguous, "; ".join(ambiguous[:5]))
+    check("rosters: the seeds field every option of every themed fight",
+          not missing, f"{len(missing)} not reached: " + "; ".join(missing[:8]))
+    check("rosters: every themed party is byte for byte what its option says",
+          not wrong, f"{len(wrong)} slots differ: " + "; ".join(wrong[:5]))
+
+
+def find_option_seeds(rom_path):
+    """Prints seeds that, with VARIETY_SEEDS, field every option."""
+    from randogen import rosters as source
+    rom = Path(rom_path).read_bytes()
+    r = Rosters(rom, load_symbols(Path(rom_path).with_suffix(".sym")))
+    encounter = {f"{m}:{c}:{n}": enc for enc in source.ENCOUNTERS for m, c, n, _ in enc["keys"]}
+    fights = targets()
+
+    def reached(seed):
+        out = set()
+        for f in fights:
+            for n in options_fielded(r, f, encounter[key(f)], r.themed(f, seed)):
+                out.add((key(f), n))
+        return out
+
+    want = {(key(f), n) for f in fights for n in range(len(encounter[key(f)]["options"]))}
+    have = set().union(*(reached(s) for s in VARIETY_SEEDS))
+    chosen, n = [], 0
+    while want - have and n < 400:
+        n += 1
+        seed = f"OPT{n}"
+        new = reached(seed) - have
+        if new:
+            chosen.append(seed)
+            have |= new
+            print(f"{seed}: +{len(new)}, {len(want - have)} left", flush=True)
+    print("OPTION_SEEDS = (" + ", ".join(f'"{s}"' for s in chosen) + ")")
+    if want - have:
+        print("not reached:", sorted(want - have))
 
 
 def authored_moves_test(r, check):
@@ -547,8 +911,12 @@ def run(ctx, check):
     r = Rosters(ctx.rom, ctx.syms)
     baseline_test(r, fixture, check)
     leak_test(r, fixture, check)
+    exclusions_test(r, check)
+    determinism_test(r, fixture, check)
     prototype_test(r, check)
     themed_test(r, check)
+    starter_slot_test(r, check)
+    options_test(r, check)
     authored_moves_test(r, check)
     print(f"  {len(PENDING)} R4 expectations pending")
 
@@ -556,5 +924,7 @@ def run(ctx, check):
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--freeze":
         freeze(sys.argv[2])
+    elif len(sys.argv) == 3 and sys.argv[1] == "--option-seeds":
+        find_option_seeds(sys.argv[2])
     else:
         raise SystemExit(__doc__)

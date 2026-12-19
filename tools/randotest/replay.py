@@ -88,6 +88,34 @@ def r3_replay_test(rom, syms, check):
             check(f"R3 replay: seed {seed} keeps R3's {name}", have == want)
 
 
+def r4_outputs(rom, syms, seed):
+    """What R4 added, per seed: every themed fight's party, in rosters'
+    target order, with every setting on and with STARTERS off. The first
+    16 hex digits of each sha256."""
+    from .rosters import Rosters, targets
+    r = Rosters(rom, syms)
+    return tuple(hashlib.sha256(b"".join(r.run(f, state, seed)[0] for f in targets())).hexdigest()[:16]
+                 for state in ("on", "no STARTERS"))
+
+
+# What R4 generates for these seeds, as r4_outputs gives it (themed teams
+# with STARTERS, without). The same for Red, Blue and Green.
+R4_OUTPUT_DIGESTS = {
+    "A": ("4eebe96553e9404c", "1206a676218b69ee"),
+    "AAAA": ("9affd8eb7eb20589", "e1f4ba3f8e4408f4"),
+    "GREEN": ("04cb2147cfaae2d6", "cbc1dbcf1d47e894"),
+    "SAVEDKEY": ("d9fe56dddd279a99", "05f29e2bb7f06c6f"),
+}
+
+
+def r4_replay_test(rom, syms, check):
+    """An R4 run continued on a later build keeps its themed teams."""
+    for seed, digests in R4_OUTPUT_DIGESTS.items():
+        got = r4_outputs(rom, syms, seed)
+        for name, want, have in zip(("themed teams", "themed teams without STARTERS"), digests, got):
+            check(f"R4 replay: seed {seed} keeps R4's {name}", have == want)
+
+
 def cache_key_test(rom, syms, check):
     cpu = primed(rom, syms, "CACHEKEY")
     expected = cached_tables(cpu, syms)
@@ -137,3 +165,4 @@ def run(ctx, check):
     r1_replay_test(rom, syms, check)
     r2_replay_test(rom, syms, check)
     r3_replay_test(rom, syms, check)
+    r4_replay_test(rom, syms, check)
