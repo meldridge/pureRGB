@@ -439,7 +439,7 @@ def presentation_test(rom, syms, check):
     """Execute every gift text selector with vanilla, disabled, and enabled
     states: the randomizer line, naming what the gift became, only when it
     changed."""
-    src = (ROOT / "engine/randomizer/randomizer.asm").read_text()
+    src = (ROOT / "engine/randomizer/dialogue.asm").read_text()
     wrappers = re.findall(r"^\trando_gift_text (\w+), (\w+),", src, re.M)
     index_of = {v: k for k, v in parse_species_constants().items()}
     species_map = generate(rom, syms, "TEXTTEST")[0]

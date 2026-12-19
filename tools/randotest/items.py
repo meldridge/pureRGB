@@ -123,7 +123,7 @@ def tm_prize_test(rom, syms, check):
 def tm_text_test(rom, syms, check):
     """Each TM explanation keeps its own line unless the TM changed; then the
     shared line names the TM that arrived and the move it teaches."""
-    src = (ROOT / "engine/randomizer/randomizer.asm").read_text()
+    src = (ROOT / "engine/randomizer/dialogue.asm").read_text()
     wrappers = re.findall(r"^\trando_tm_text (\w+),", src, re.M)
     # 17 explanations, Koga's and Blaine's advice, and the robbed house's two
     check("TMs: every TM explanation has a wrapper", len(wrappers) == 21,
