@@ -1,0 +1,856 @@
+{
+ "ordinary": {
+  "AGATHAS_ROOM:AGATHA:1": "MAROWAK 63, MR_MIME 63, NINETALES 64, ARBOK 65, TANGELA 65, GENGAR 68",
+  "BRUNOS_ROOM:BRUNO:1": "HITMONCHAN 63, HITMONLEE 63, ONIX 69, FEAROW 64, PRIMEAPE 64, MACHAMP 67",
+  "CELADON_GYM:BEAUTY:1": "JIGGLYPUFF 29, BELLSPROUT 29, BUTTERFREE 29, JYNX 29",
+  "CELADON_GYM:BEAUTY:2": "ODDISH 31, TANGELA 31",
+  "CELADON_GYM:BEAUTY:3": "PARASECT 33",
+  "CELADON_GYM:COOLTRAINER_F:1": "WEEPINBELL 31, GLOOM 31, IVYSAUR 31",
+  "CELADON_GYM:ERIKA:1": "VICTREEBEL 35, TANGELA 33, VILEPLUME 37",
+  "CELADON_GYM:JR_TRAINER_F:11": "BULBASAUR 30, IVYSAUR 30, EEVEE 30",
+  "CELADON_GYM:LASS:17": "NIDORINA 31, WEEPINBELL 31",
+  "CELADON_GYM:LASS:18": "CHANSEY 31, GLOOM 31",
+  "CERULEAN_CAVE_2F:PROF_OAK:1": "FLOATING_MAGNETON 70, TAUROS 71, EXEGGUTOR 72, ARCANINE 73, VENUSAUR 74, GYARADOS 75",
+  "CERULEAN_CAVE_2F:PROF_OAK:2": "FLOATING_MAGNETON 70, TAUROS 71, EXEGGUTOR 72, ARCANINE 73, CHARIZARD 74, GYARADOS 75",
+  "CERULEAN_CAVE_2F:PROF_OAK:3": "FLOATING_MAGNETON 70, TAUROS 71, EXEGGUTOR 72, ARCANINE 73, BLASTOISE 74, GYARADOS 75",
+  "CERULEAN_GYM:JR_TRAINER_F:1": "GOLDEEN 18, PSYDUCK 18",
+  "CERULEAN_GYM:MISTY:1": "STARYU 22, STARMIE 23",
+  "CERULEAN_GYM:SWIMMER:1": "HORSEA 17, ABRA 17, SHELLDER 16",
+  "CHAMPIONS_ROOM:RIVAL3:1": "ARTICUNO 69, ALAKAZAM 68, RHYDON 68, EXEGGUTOR 68, SNORLAX 69, CHARIZARD 72",
+  "CHAMPIONS_ROOM:RIVAL3:2": "MOLTRES 69, ALAKAZAM 68, RHYDON 68, TAUROS 68, GENGAR 69, BLASTOISE 72",
+  "CHAMPIONS_ROOM:RIVAL3:3": "ZAPDOS 69, ALAKAZAM 68, KINGLER 68, RHYDON 68, GYARADOS 69, VENUSAUR 72",
+  "CHAMP_ARENA:AGATHA:2": "MAROWAK 80, MR_MIME 80, NINETALES 80, ARBOK 81, TANGELA 81, GENGAR 83",
+  "CHAMP_ARENA:AGATHA:3": "MAROWAK 90, MR_MIME 90, NINETALES 90, ARBOK 91, TANGELA 91, GENGAR 93",
+  "CHAMP_ARENA:BLAINE:2": "NINETALES 72, VOLCANIC_MAGMAR 72, FLAREON 72, RAPIDASH 73, ARCANINE 73, MOLTRES 76",
+  "CHAMP_ARENA:BLAINE:3": "NINETALES 82, VOLCANIC_MAGMAR 82, FLAREON 82, RAPIDASH 83, ARCANINE 83, MOLTRES 86",
+  "CHAMP_ARENA:BROCK:2": "GOLEM 80, KANGASKHAN 79, KABUTOPS 79, OMASTAR 79, AERODACTYL 80, HARDENED_ONIX 89",
+  "CHAMP_ARENA:BROCK:3": "GOLEM 90, KANGASKHAN 89, KABUTOPS 89, OMASTAR 89, AERODACTYL 90, HARDENED_ONIX 99",
+  "CHAMP_ARENA:BRUNO:2": "HITMONCHAN 74, HITMONLEE 74, HARDENED_ONIX 79, FEAROW 77, PRIMEAPE 77, MACHAMP 78",
+  "CHAMP_ARENA:BRUNO:3": "HITMONCHAN 83, HITMONLEE 83, HARDENED_ONIX 89, FEAROW 87, PRIMEAPE 87, MACHAMP 88",
+  "CHAMP_ARENA:ERIKA:2": "VICTREEBEL 70, TANGELA 70, CHANSEY 72, BUTTERFREE 72, VENUSAUR 72, VILEPLUME 75",
+  "CHAMP_ARENA:ERIKA:3": "VICTREEBEL 80, TANGELA 80, CHANSEY 82, BUTTERFREE 82, VENUSAUR 82, VILEPLUME 85",
+  "CHAMP_ARENA:GIOVANNI:4": "KINGLER 90, DODRIO 91, DUGTRIO 92, NIDOQUEEN 93, NIDOKING 94, RHYDON 95",
+  "CHAMP_ARENA:GYM_GUIDE:1": "CHANSEY 81, SNORLAX 81, CLOYSTER 82, ALAKAZAM 83, TAUROS 83, MISSINGNO 85",
+  "CHAMP_ARENA:GYM_GUIDE:2": "CHANSEY 91, SNORLAX 91, CLOYSTER 92, ALAKAZAM 93, TAUROS 93, MISSINGNO 95",
+  "CHAMP_ARENA:KOGA:2": "TENTACRUEL 77, SCYTHER 77, MUK 77, PARASECT 79, VENOMOTH 79, FLOATING_WEEZING 80",
+  "CHAMP_ARENA:KOGA:3": "TENTACRUEL 87, SCYTHER 87, MUK 87, PARASECT 89, VENOMOTH 89, FLOATING_WEEZING 90",
+  "CHAMP_ARENA:LANCE:2": "GYARADOS 76, WINTER_DRAGONAIR 76, SEADRA 77, DRAGONITE 78, AERODACTYL 77, DRAGONITE 79",
+  "CHAMP_ARENA:LANCE:3": "GYARADOS 86, WINTER_DRAGONAIR 86, SEADRA 87, DRAGONITE 88, AERODACTYL 87, DRAGONITE 89",
+  "CHAMP_ARENA:LORELEI:2": "DEWGONG 77, SLOWBRO 78, JYNX 77, WINTER_DRAGONAIR 78, LAPRAS 81, ARTICUNO 82",
+  "CHAMP_ARENA:LORELEI:3": "DEWGONG 87, SLOWBRO 88, JYNX 87, WINTER_DRAGONAIR 88, LAPRAS 91, ARTICUNO 92",
+  "CHAMP_ARENA:LT_SURGE:2": "ELECTRODE 73, FLOATING_MAGNETON 73, ELECTABUZZ 73, JOLTEON 74, RAICHU 76, ZAPDOS 77",
+  "CHAMP_ARENA:LT_SURGE:3": "ELECTRODE 83, FLOATING_MAGNETON 83, ELECTABUZZ 83, JOLTEON 84, RAICHU 86, ZAPDOS 87",
+  "CHAMP_ARENA:MISTY:2": "STARYU 80, SEAKING 76, SEADRA 76, WIGGLYTUFF 77, VAPOREON 77, STARMIE 80",
+  "CHAMP_ARENA:MISTY:3": "STARYU 90, SEAKING 83, SEADRA 86, WIGGLYTUFF 87, VAPOREON 87, STARMIE 90",
+  "CHAMP_ARENA:RIVAL3:4": "ARTICUNO 85, ALAKAZAM 84, RHYDON 84, EXEGGUTOR 86, SNORLAX 88, CHARIZARD 90",
+  "CHAMP_ARENA:RIVAL3:5": "MOLTRES 85, ALAKAZAM 84, RHYDON 84, TAUROS 86, GENGAR 88, BLASTOISE 90",
+  "CHAMP_ARENA:RIVAL3:6": "ZAPDOS 85, ALAKAZAM 84, KINGLER 84, RHYDON 86, GYARADOS 88, VENUSAUR 90",
+  "CHAMP_ARENA:RIVAL3:7": "ARTICUNO 95, ALAKAZAM 94, RHYDON 94, EXEGGUTOR 96, SNORLAX 98, CHARIZARD 100",
+  "CHAMP_ARENA:RIVAL3:8": "MOLTRES 95, ALAKAZAM 94, RHYDON 94, TAUROS 96, GENGAR 98, BLASTOISE 100",
+  "CHAMP_ARENA:RIVAL3:9": "ZAPDOS 95, ALAKAZAM 94, KINGLER 94, RHYDON 96, GYARADOS 98, VENUSAUR 100",
+  "CHAMP_ARENA:SABRINA:2": "HYPNO 74, MR_MIME 74, GOLDUCK 74, ALAKAZAM 76, BUTTERFREE 76, ALAKAZAM 78",
+  "CHAMP_ARENA:SABRINA:3": "HYPNO 84, MR_MIME 84, GOLDUCK 84, ALAKAZAM 86, BUTTERFREE 86, ALAKAZAM 88",
+  "CINNABAR_GYM:BLAINE:1": "NINETALES 59, MAGMAR 60, FLAREON 60, RAPIDASH 61, ARCANINE 62",
+  "CINNABAR_GYM:BURGLAR:4": "PERSIAN 53, PRIMEAPE 53, NINETALES 53",
+  "CINNABAR_GYM:BURGLAR:5": "MAGMAR 58",
+  "CINNABAR_GYM:BURGLAR:6": "PINSIR 55, CHARIZARD 55",
+  "CINNABAR_GYM:FIREFIGHTER:1": "RAPIDASH 55, TENTACRUEL 55",
+  "CINNABAR_GYM:FIREFIGHTER:2": "ELECTRODE 53, ARCANINE 53, BLASTOISE 53",
+  "CINNABAR_GYM:SUPER_NERD:10": "FLAREON 53, KINGLER 53, TANGELA 53, DITTO 53",
+  "CINNABAR_GYM:SUPER_NERD:9": "GOLEM 55, PORYGON 55, NINETALES 55",
+  "FIGHTING_DOJO:BLACKBELT:1": "HITMONLEE 37, HITMONCHAN 37",
+  "FUCHSIA_GYM:JUGGLER:3": "HYPNO 42, BEEDRILL 42, KADABRA 42, GOLBAT 42",
+  "FUCHSIA_GYM:JUGGLER:4": "STARMIE 43, MR_MIME 43",
+  "FUCHSIA_GYM:JUGGLER:7": "HYPNO 46",
+  "FUCHSIA_GYM:JUGGLER:8": "DRAGONAIR 43, CLEFABLE 43",
+  "FUCHSIA_GYM:KOGA:1": "TENTACRUEL 46, MUK 47, VENOMOTH 47, WEEZING 50",
+  "FUCHSIA_GYM:TAMER:1": "SANDSLASH 43, ARBOK 43",
+  "FUCHSIA_GYM:TAMER:2": "VENUSAUR 42, NIDOQUEEN 42, ARBOK 42",
+  "LANCES_ROOM:LANCE:1": "GYARADOS 66, DRAGONAIR 66, SEADRA 67, DRAGONITE 68, AERODACTYL 67, DRAGONITE 69",
+  "LORELEIS_ROOM:LORELEI:1": "DEWGONG 62, CLOYSTER 63, SLOWBRO 63, JYNX 62, VAPOREON 63, LAPRAS 66",
+  "OAKS_LAB:RIVAL1:1": "CHARMANDER 5",
+  "OAKS_LAB:RIVAL1:2": "SQUIRTLE 5",
+  "OAKS_LAB:RIVAL1:3": "BULBASAUR 5",
+  "PEWTER_GYM:BROCK:1": "GEODUDE 12, ONIX 14",
+  "PEWTER_GYM:JR_TRAINER_M:1": "DIGLETT 11, SANDSHREW 11",
+  "ROCKET_HIDEOUT_B4F:GIOVANNI:1": "SANDSLASH 37, RHYHORN 35, DODRIO 35, KANGASKHAN 38",
+  "ROCKET_HIDEOUT_B4F:ROCKET:16": "HITMONCHAN 34, RAICHU 34, SANDSLASH 34",
+  "ROUTE_12:GAMBLER:9": "MEOWTH 27, KADABRA 27, MACHOKE 28",
+  "ROUTE_12:JR_TRAINER_M:9": "NIDORINO 48, NIDORINA 48",
+  "ROUTE_3:JR_TRAINER_M:1": "DIGLETT 11, SANDSHREW 11",
+  "ROUTE_3:LASS:1": "NIDORAN_F 9, PIDGEY 9, MEOWTH 9",
+  "SAFFRON_GYM:CHANNELER:22": "MR_MIME 50, NINETALES 50",
+  "SAFFRON_GYM:CHANNELER:23": "GENGAR 51",
+  "SAFFRON_GYM:CHANNELER:24": "HYPNO 49, LAPRAS 49, GOLDUCK 49",
+  "SAFFRON_GYM:PSYCHIC_TR:1": "KADABRA 48, POLIWRATH 48, MR_MIME 48, VENOMOTH 48",
+  "SAFFRON_GYM:PSYCHIC_TR:2": "MR_MIME 50, ALAKAZAM 50",
+  "SAFFRON_GYM:PSYCHIC_TR:3": "BUTTERFREE 49, JOLTEON 49, SLOWBRO 49",
+  "SAFFRON_GYM:PSYCHIC_TR:4": "STARMIE 52",
+  "SAFFRON_GYM:SABRINA:1": "KADABRA 55, MR_MIME 55, GOLDUCK 55, BUTTERFREE 56, ALAKAZAM 58",
+  "SECRET_LAB:CHIEF:1": "JOLTEON 70, KABUTOPS 70, ALAKAZAM 70, GOLBAT 72, TENTACRUEL 73",
+  "SECRET_LAB:SOLDIER:5": "RHYDON 65, VENOMOTH 65",
+  "SILPH_CO_11F:GIOVANNI:2": "NIDOKING 52, KANGASKHAN 53, KINGLER 53, NIDOQUEEN 55",
+  "SS_ANNE_2F:RIVAL2:1": "TANGELA 25, LICKITUNG 25, MACHOKE 24, CHARMELEON 27",
+  "SS_ANNE_2F:RIVAL2:2": "RATICATE 25, PORYGON 25, WEEPINBELL 24, WARTORTLE 27",
+  "SS_ANNE_2F:RIVAL2:3": "BUTTERFREE 25, HITMONLEE 25, KADABRA 22, IVYSAUR 27",
+  "VERMILION_GYM:LT_SURGE:1": "VOLTORB 26, MAGNEMITE 25, RAICHU 28",
+  "VERMILION_GYM:ROCKER:1": "VOLTORB 22, WARTORTLE 22, CUBONE 22",
+  "VERMILION_GYM:SOLDIER:1": "ELECTABUZZ 25",
+  "VERMILION_GYM:SOLDIER:2": "PIKACHU 23, TENTACOOL 23",
+  "VIRIDIAN_GYM:BLACKBELT:6": "HITMONLEE 56, HITMONCHAN 56",
+  "VIRIDIAN_GYM:BLACKBELT:7": "FEAROW 58",
+  "VIRIDIAN_GYM:BLACKBELT:8": "CLOYSTER 55, GOLEM 55, PRIMEAPE 55",
+  "VIRIDIAN_GYM:COOLTRAINER_M:1": "PARASECT 55, NIDOKING 55",
+  "VIRIDIAN_GYM:COOLTRAINER_M:10": "SNORLAX 58",
+  "VIRIDIAN_GYM:COOLTRAINER_M:9": "SANDSLASH 55, DUGTRIO 55",
+  "VIRIDIAN_GYM:GIOVANNI:3": "KINGLER 62, DODRIO 61, DUGTRIO 61, NIDOQUEEN 62, NIDOKING 62, RHYDON 64",
+  "VIRIDIAN_GYM:TAMER:3": "RHYDON 58",
+  "VIRIDIAN_GYM:TAMER:4": "ARBOK 55, TAUROS 55"
+ },
+ "parties": {
+  "AGATHAS_ROOM:AGATHA:1": {
+   "neither": "2a5a0a00cb6cf80f",
+   "no STARTERS": "2a5a0a00cb6cf80f",
+   "no TRAINERS": "2a5a0a00cb6cf80f",
+   "on": "2a5a0a00cb6cf80f",
+   "ordinary": "2a5a0a00cb6cf80f"
+  },
+  "BRUNOS_ROOM:BRUNO:1": {
+   "neither": "2ae3bc21779f1ad6",
+   "no STARTERS": "2ae3bc21779f1ad6",
+   "no TRAINERS": "2ae3bc21779f1ad6",
+   "on": "2ae3bc21779f1ad6",
+   "ordinary": "2ae3bc21779f1ad6"
+  },
+  "CELADON_GYM:BEAUTY:1": {
+   "neither": "63f0c55417e83cfc",
+   "no STARTERS": "7d0a6c794aa3b0fb",
+   "no TRAINERS": "63f0c55417e83cfc",
+   "on": "7d0a6c794aa3b0fb",
+   "ordinary": "63f0c55417e83cfc"
+  },
+  "CELADON_GYM:BEAUTY:2": {
+   "neither": "5104198f5b16c817",
+   "no STARTERS": "7aea71bdb4b74ef6",
+   "no TRAINERS": "5104198f5b16c817",
+   "on": "7aea71bdb4b74ef6",
+   "ordinary": "5104198f5b16c817"
+  },
+  "CELADON_GYM:BEAUTY:3": {
+   "neither": "ba875ea16bbddedd",
+   "no STARTERS": "df92ec55c43adeb0",
+   "no TRAINERS": "ba875ea16bbddedd",
+   "on": "df92ec55c43adeb0",
+   "ordinary": "ba875ea16bbddedd"
+  },
+  "CELADON_GYM:COOLTRAINER_F:1": {
+   "neither": "3d936f9ef292405d",
+   "no STARTERS": "cfb958e3a5c7f0ba",
+   "no TRAINERS": "3d936f9ef292405d",
+   "on": "cfb958e3a5c7f0ba",
+   "ordinary": "3d936f9ef292405d"
+  },
+  "CELADON_GYM:ERIKA:1": {
+   "neither": "9b7af88ca0a86acd",
+   "no STARTERS": "9b7af88ca0a86acd",
+   "no TRAINERS": "9b7af88ca0a86acd",
+   "on": "9b7af88ca0a86acd",
+   "ordinary": "9b7af88ca0a86acd"
+  },
+  "CELADON_GYM:JR_TRAINER_F:11": {
+   "neither": "4541c548c73c15d4",
+   "no STARTERS": "fdc5119c927e8285",
+   "no TRAINERS": "4541c548c73c15d4",
+   "on": "fdc5119c927e8285",
+   "ordinary": "4541c548c73c15d4"
+  },
+  "CELADON_GYM:LASS:17": {
+   "neither": "1700f2dfa46900db",
+   "no STARTERS": "0b7cf4ac54821c11",
+   "no TRAINERS": "1700f2dfa46900db",
+   "on": "0b7cf4ac54821c11",
+   "ordinary": "1700f2dfa46900db"
+  },
+  "CELADON_GYM:LASS:18": {
+   "neither": "455973d0a30b0351",
+   "no STARTERS": "9ae3212063ae7d91",
+   "no TRAINERS": "455973d0a30b0351",
+   "on": "9ae3212063ae7d91",
+   "ordinary": "455973d0a30b0351"
+  },
+  "CERULEAN_CAVE_2F:PROF_OAK:1": {
+   "neither": "43612757b15a3b6e",
+   "no STARTERS": "43612757b15a3b6e",
+   "no TRAINERS": "c47d42a3d49bcce8",
+   "on": "c47d42a3d49bcce8",
+   "ordinary": "43612757b15a3b6e"
+  },
+  "CERULEAN_CAVE_2F:PROF_OAK:2": {
+   "neither": "90a49ef2e367d5be",
+   "no STARTERS": "90a49ef2e367d5be",
+   "no TRAINERS": "4448f538d9bf30a2",
+   "on": "4448f538d9bf30a2",
+   "ordinary": "90a49ef2e367d5be"
+  },
+  "CERULEAN_CAVE_2F:PROF_OAK:3": {
+   "neither": "9f274b90e42bd764",
+   "no STARTERS": "9f274b90e42bd764",
+   "no TRAINERS": "c5c50c4c8f119962",
+   "on": "c5c50c4c8f119962",
+   "ordinary": "9f274b90e42bd764"
+  },
+  "CERULEAN_GYM:JR_TRAINER_F:1": {
+   "neither": "39f1b23feeba8abf",
+   "no STARTERS": "e6ccae2cab55562a",
+   "no TRAINERS": "39f1b23feeba8abf",
+   "on": "e6ccae2cab55562a",
+   "ordinary": "39f1b23feeba8abf"
+  },
+  "CERULEAN_GYM:MISTY:1": {
+   "neither": "b0793e74fbb478d3",
+   "no STARTERS": "b0793e74fbb478d3",
+   "no TRAINERS": "b0793e74fbb478d3",
+   "on": "b0793e74fbb478d3",
+   "ordinary": "b0793e74fbb478d3"
+  },
+  "CERULEAN_GYM:SWIMMER:1": {
+   "neither": "92d49c47261371ff",
+   "no STARTERS": "1aa73242bdd62135",
+   "no TRAINERS": "92d49c47261371ff",
+   "on": "1aa73242bdd62135",
+   "ordinary": "92d49c47261371ff"
+  },
+  "CHAMPIONS_ROOM:RIVAL3:1": {
+   "neither": "7b44d27c5e5b7918",
+   "no STARTERS": "7b44d27c5e5b7918",
+   "no TRAINERS": "b56b18dab121f9d9",
+   "on": "b56b18dab121f9d9",
+   "ordinary": "7b44d27c5e5b7918"
+  },
+  "CHAMPIONS_ROOM:RIVAL3:2": {
+   "neither": "e2c43503b3c06bed",
+   "no STARTERS": "e2c43503b3c06bed",
+   "no TRAINERS": "4979225aaeec4e80",
+   "on": "4979225aaeec4e80",
+   "ordinary": "e2c43503b3c06bed"
+  },
+  "CHAMPIONS_ROOM:RIVAL3:3": {
+   "neither": "db79194bd06dbb25",
+   "no STARTERS": "db79194bd06dbb25",
+   "no TRAINERS": "707e583e82031ae3",
+   "on": "707e583e82031ae3",
+   "ordinary": "db79194bd06dbb25"
+  },
+  "CHAMP_ARENA:AGATHA:2": {
+   "neither": "c0b0b9f678fab11f",
+   "no STARTERS": "c0b0b9f678fab11f",
+   "no TRAINERS": "c0b0b9f678fab11f",
+   "on": "c0b0b9f678fab11f",
+   "ordinary": "c0b0b9f678fab11f"
+  },
+  "CHAMP_ARENA:AGATHA:3": {
+   "neither": "dc0e161ef05a35d0",
+   "no STARTERS": "dc0e161ef05a35d0",
+   "no TRAINERS": "dc0e161ef05a35d0",
+   "on": "dc0e161ef05a35d0",
+   "ordinary": "dc0e161ef05a35d0"
+  },
+  "CHAMP_ARENA:BLAINE:2": {
+   "neither": "4de266da059d659f",
+   "no STARTERS": "4de266da059d659f",
+   "no TRAINERS": "4de266da059d659f",
+   "on": "4de266da059d659f",
+   "ordinary": "4de266da059d659f"
+  },
+  "CHAMP_ARENA:BLAINE:3": {
+   "neither": "08b39facfbe04a2e",
+   "no STARTERS": "08b39facfbe04a2e",
+   "no TRAINERS": "08b39facfbe04a2e",
+   "on": "08b39facfbe04a2e",
+   "ordinary": "08b39facfbe04a2e"
+  },
+  "CHAMP_ARENA:BROCK:2": {
+   "neither": "164bdfd6820f860b",
+   "no STARTERS": "164bdfd6820f860b",
+   "no TRAINERS": "164bdfd6820f860b",
+   "on": "164bdfd6820f860b",
+   "ordinary": "164bdfd6820f860b"
+  },
+  "CHAMP_ARENA:BROCK:3": {
+   "neither": "9806f26da5f18901",
+   "no STARTERS": "9806f26da5f18901",
+   "no TRAINERS": "9806f26da5f18901",
+   "on": "9806f26da5f18901",
+   "ordinary": "9806f26da5f18901"
+  },
+  "CHAMP_ARENA:BRUNO:2": {
+   "neither": "5465c31538ec52de",
+   "no STARTERS": "5465c31538ec52de",
+   "no TRAINERS": "5465c31538ec52de",
+   "on": "5465c31538ec52de",
+   "ordinary": "5465c31538ec52de"
+  },
+  "CHAMP_ARENA:BRUNO:3": {
+   "neither": "36dcf38341430cd8",
+   "no STARTERS": "36dcf38341430cd8",
+   "no TRAINERS": "36dcf38341430cd8",
+   "on": "36dcf38341430cd8",
+   "ordinary": "36dcf38341430cd8"
+  },
+  "CHAMP_ARENA:ERIKA:2": {
+   "neither": "722640e7371a2398",
+   "no STARTERS": "722640e7371a2398",
+   "no TRAINERS": "722640e7371a2398",
+   "on": "722640e7371a2398",
+   "ordinary": "722640e7371a2398"
+  },
+  "CHAMP_ARENA:ERIKA:3": {
+   "neither": "3dd1d3a0cfca76b0",
+   "no STARTERS": "3dd1d3a0cfca76b0",
+   "no TRAINERS": "3dd1d3a0cfca76b0",
+   "on": "3dd1d3a0cfca76b0",
+   "ordinary": "3dd1d3a0cfca76b0"
+  },
+  "CHAMP_ARENA:GIOVANNI:4": {
+   "neither": "5b061ba228a734fa",
+   "no STARTERS": "5b061ba228a734fa",
+   "no TRAINERS": "5b061ba228a734fa",
+   "on": "5b061ba228a734fa",
+   "ordinary": "5b061ba228a734fa"
+  },
+  "CHAMP_ARENA:GYM_GUIDE:1": {
+   "neither": "993a78fc43c0181d",
+   "no STARTERS": "993a78fc43c0181d",
+   "no TRAINERS": "993a78fc43c0181d",
+   "on": "993a78fc43c0181d",
+   "ordinary": "993a78fc43c0181d"
+  },
+  "CHAMP_ARENA:GYM_GUIDE:2": {
+   "neither": "e3c03148ba91a3f4",
+   "no STARTERS": "e3c03148ba91a3f4",
+   "no TRAINERS": "e3c03148ba91a3f4",
+   "on": "e3c03148ba91a3f4",
+   "ordinary": "e3c03148ba91a3f4"
+  },
+  "CHAMP_ARENA:KOGA:2": {
+   "neither": "cde2d38afee8961e",
+   "no STARTERS": "cde2d38afee8961e",
+   "no TRAINERS": "cde2d38afee8961e",
+   "on": "cde2d38afee8961e",
+   "ordinary": "cde2d38afee8961e"
+  },
+  "CHAMP_ARENA:KOGA:3": {
+   "neither": "cb558955a2b21ebf",
+   "no STARTERS": "cb558955a2b21ebf",
+   "no TRAINERS": "cb558955a2b21ebf",
+   "on": "cb558955a2b21ebf",
+   "ordinary": "cb558955a2b21ebf"
+  },
+  "CHAMP_ARENA:LANCE:2": {
+   "neither": "071a8a890291b448",
+   "no STARTERS": "071a8a890291b448",
+   "no TRAINERS": "071a8a890291b448",
+   "on": "071a8a890291b448",
+   "ordinary": "071a8a890291b448"
+  },
+  "CHAMP_ARENA:LANCE:3": {
+   "neither": "4dcc31d5adb4c7ea",
+   "no STARTERS": "4dcc31d5adb4c7ea",
+   "no TRAINERS": "4dcc31d5adb4c7ea",
+   "on": "4dcc31d5adb4c7ea",
+   "ordinary": "4dcc31d5adb4c7ea"
+  },
+  "CHAMP_ARENA:LORELEI:2": {
+   "neither": "0534b13050511451",
+   "no STARTERS": "0534b13050511451",
+   "no TRAINERS": "0534b13050511451",
+   "on": "0534b13050511451",
+   "ordinary": "0534b13050511451"
+  },
+  "CHAMP_ARENA:LORELEI:3": {
+   "neither": "3c95d44420007bb5",
+   "no STARTERS": "3c95d44420007bb5",
+   "no TRAINERS": "3c95d44420007bb5",
+   "on": "3c95d44420007bb5",
+   "ordinary": "3c95d44420007bb5"
+  },
+  "CHAMP_ARENA:LT_SURGE:2": {
+   "neither": "084065854987e05f",
+   "no STARTERS": "084065854987e05f",
+   "no TRAINERS": "084065854987e05f",
+   "on": "084065854987e05f",
+   "ordinary": "084065854987e05f"
+  },
+  "CHAMP_ARENA:LT_SURGE:3": {
+   "neither": "b1844fa723e5d73e",
+   "no STARTERS": "b1844fa723e5d73e",
+   "no TRAINERS": "b1844fa723e5d73e",
+   "on": "b1844fa723e5d73e",
+   "ordinary": "b1844fa723e5d73e"
+  },
+  "CHAMP_ARENA:MISTY:2": {
+   "neither": "fcc6a6ce1e1452ba",
+   "no STARTERS": "fcc6a6ce1e1452ba",
+   "no TRAINERS": "fcc6a6ce1e1452ba",
+   "on": "fcc6a6ce1e1452ba",
+   "ordinary": "fcc6a6ce1e1452ba"
+  },
+  "CHAMP_ARENA:MISTY:3": {
+   "neither": "7299b0e97c111d54",
+   "no STARTERS": "7299b0e97c111d54",
+   "no TRAINERS": "7299b0e97c111d54",
+   "on": "7299b0e97c111d54",
+   "ordinary": "7299b0e97c111d54"
+  },
+  "CHAMP_ARENA:RIVAL3:4": {
+   "neither": "32d13ce2738e0fa6",
+   "no STARTERS": "32d13ce2738e0fa6",
+   "no TRAINERS": "73bafa06b02ffd38",
+   "on": "73bafa06b02ffd38",
+   "ordinary": "32d13ce2738e0fa6"
+  },
+  "CHAMP_ARENA:RIVAL3:5": {
+   "neither": "a0421b996457cc9c",
+   "no STARTERS": "a0421b996457cc9c",
+   "no TRAINERS": "f8a9c3285573010c",
+   "on": "f8a9c3285573010c",
+   "ordinary": "a0421b996457cc9c"
+  },
+  "CHAMP_ARENA:RIVAL3:6": {
+   "neither": "d7213bea6f12ebc5",
+   "no STARTERS": "d7213bea6f12ebc5",
+   "no TRAINERS": "80470279219af53a",
+   "on": "80470279219af53a",
+   "ordinary": "d7213bea6f12ebc5"
+  },
+  "CHAMP_ARENA:RIVAL3:7": {
+   "neither": "5ad77d751f232218",
+   "no STARTERS": "5ad77d751f232218",
+   "no TRAINERS": "7dc0c816fe3bb73d",
+   "on": "7dc0c816fe3bb73d",
+   "ordinary": "5ad77d751f232218"
+  },
+  "CHAMP_ARENA:RIVAL3:8": {
+   "neither": "efa4c4f826edf2ec",
+   "no STARTERS": "efa4c4f826edf2ec",
+   "no TRAINERS": "ec3d5eef23098288",
+   "on": "ec3d5eef23098288",
+   "ordinary": "efa4c4f826edf2ec"
+  },
+  "CHAMP_ARENA:RIVAL3:9": {
+   "neither": "f4d3cd23300a3d3d",
+   "no STARTERS": "f4d3cd23300a3d3d",
+   "no TRAINERS": "4f1e10aec946aefd",
+   "on": "4f1e10aec946aefd",
+   "ordinary": "f4d3cd23300a3d3d"
+  },
+  "CHAMP_ARENA:SABRINA:2": {
+   "neither": "5107293ecf262b3d",
+   "no STARTERS": "5107293ecf262b3d",
+   "no TRAINERS": "5107293ecf262b3d",
+   "on": "5107293ecf262b3d",
+   "ordinary": "5107293ecf262b3d"
+  },
+  "CHAMP_ARENA:SABRINA:3": {
+   "neither": "e94532f16fe68b96",
+   "no STARTERS": "e94532f16fe68b96",
+   "no TRAINERS": "e94532f16fe68b96",
+   "on": "e94532f16fe68b96",
+   "ordinary": "e94532f16fe68b96"
+  },
+  "CINNABAR_GYM:BLAINE:1": {
+   "neither": "01ff90c9fc4a11e2",
+   "no STARTERS": "01ff90c9fc4a11e2",
+   "no TRAINERS": "01ff90c9fc4a11e2",
+   "on": "01ff90c9fc4a11e2",
+   "ordinary": "01ff90c9fc4a11e2"
+  },
+  "CINNABAR_GYM:BURGLAR:4": {
+   "neither": "0fa3b871069b05db",
+   "no STARTERS": "743c66820f746c5c",
+   "no TRAINERS": "0fa3b871069b05db",
+   "on": "743c66820f746c5c",
+   "ordinary": "0fa3b871069b05db"
+  },
+  "CINNABAR_GYM:BURGLAR:5": {
+   "neither": "214c4a5e7915db56",
+   "no STARTERS": "8cb26975223632c3",
+   "no TRAINERS": "214c4a5e7915db56",
+   "on": "8cb26975223632c3",
+   "ordinary": "214c4a5e7915db56"
+  },
+  "CINNABAR_GYM:BURGLAR:6": {
+   "neither": "b66b987dac352a87",
+   "no STARTERS": "abf030095019c834",
+   "no TRAINERS": "b66b987dac352a87",
+   "on": "abf030095019c834",
+   "ordinary": "b66b987dac352a87"
+  },
+  "CINNABAR_GYM:FIREFIGHTER:1": {
+   "neither": "82f18817d22ea014",
+   "no STARTERS": "a14e73e9626cdc61",
+   "no TRAINERS": "82f18817d22ea014",
+   "on": "a14e73e9626cdc61",
+   "ordinary": "82f18817d22ea014"
+  },
+  "CINNABAR_GYM:FIREFIGHTER:2": {
+   "neither": "33aa78030af87ff1",
+   "no STARTERS": "ff55083c76c2b64b",
+   "no TRAINERS": "33aa78030af87ff1",
+   "on": "ff55083c76c2b64b",
+   "ordinary": "33aa78030af87ff1"
+  },
+  "CINNABAR_GYM:SUPER_NERD:10": {
+   "neither": "acd37b2171db111b",
+   "no STARTERS": "5bbfe923f1307617",
+   "no TRAINERS": "acd37b2171db111b",
+   "on": "5bbfe923f1307617",
+   "ordinary": "acd37b2171db111b"
+  },
+  "CINNABAR_GYM:SUPER_NERD:9": {
+   "neither": "60e00859a543b3e8",
+   "no STARTERS": "5332b5182ef3952b",
+   "no TRAINERS": "60e00859a543b3e8",
+   "on": "5332b5182ef3952b",
+   "ordinary": "60e00859a543b3e8"
+  },
+  "FIGHTING_DOJO:BLACKBELT:1": {
+   "neither": "8ad0f84a38ef955d",
+   "no STARTERS": "7b9a969c1f9f2352",
+   "no TRAINERS": "8ad0f84a38ef955d",
+   "on": "7b9a969c1f9f2352",
+   "ordinary": "8ad0f84a38ef955d"
+  },
+  "FUCHSIA_GYM:JUGGLER:3": {
+   "neither": "7d04ff74b7157ca6",
+   "no STARTERS": "739b36192bc1c00f",
+   "no TRAINERS": "7d04ff74b7157ca6",
+   "on": "739b36192bc1c00f",
+   "ordinary": "7d04ff74b7157ca6"
+  },
+  "FUCHSIA_GYM:JUGGLER:4": {
+   "neither": "e57abdaabf3181c1",
+   "no STARTERS": "de71197150434115",
+   "no TRAINERS": "e57abdaabf3181c1",
+   "on": "de71197150434115",
+   "ordinary": "e57abdaabf3181c1"
+  },
+  "FUCHSIA_GYM:JUGGLER:7": {
+   "neither": "fc9c7bc48bae789e",
+   "no STARTERS": "77e1c92a5c7d4a83",
+   "no TRAINERS": "fc9c7bc48bae789e",
+   "on": "77e1c92a5c7d4a83",
+   "ordinary": "fc9c7bc48bae789e"
+  },
+  "FUCHSIA_GYM:JUGGLER:8": {
+   "neither": "fdd4e54d5b9c785a",
+   "no STARTERS": "4e9f11c9a18e2467",
+   "no TRAINERS": "fdd4e54d5b9c785a",
+   "on": "4e9f11c9a18e2467",
+   "ordinary": "fdd4e54d5b9c785a"
+  },
+  "FUCHSIA_GYM:KOGA:1": {
+   "neither": "930f51441d360c8c",
+   "no STARTERS": "930f51441d360c8c",
+   "no TRAINERS": "930f51441d360c8c",
+   "on": "930f51441d360c8c",
+   "ordinary": "930f51441d360c8c"
+  },
+  "FUCHSIA_GYM:TAMER:1": {
+   "neither": "ddb59599e04227c0",
+   "no STARTERS": "25ff5718b227a460",
+   "no TRAINERS": "ddb59599e04227c0",
+   "on": "25ff5718b227a460",
+   "ordinary": "ddb59599e04227c0"
+  },
+  "FUCHSIA_GYM:TAMER:2": {
+   "neither": "e4f6114a648b80e0",
+   "no STARTERS": "5cca4525772b8091",
+   "no TRAINERS": "e4f6114a648b80e0",
+   "on": "5cca4525772b8091",
+   "ordinary": "e4f6114a648b80e0"
+  },
+  "LANCES_ROOM:LANCE:1": {
+   "neither": "0ff855ae394c3f15",
+   "no STARTERS": "0ff855ae394c3f15",
+   "no TRAINERS": "0ff855ae394c3f15",
+   "on": "0ff855ae394c3f15",
+   "ordinary": "0ff855ae394c3f15"
+  },
+  "LORELEIS_ROOM:LORELEI:1": {
+   "neither": "ea53066e3acbbb7e",
+   "no STARTERS": "ea53066e3acbbb7e",
+   "no TRAINERS": "ea53066e3acbbb7e",
+   "on": "ea53066e3acbbb7e",
+   "ordinary": "ea53066e3acbbb7e"
+  },
+  "OAKS_LAB:RIVAL1:1": {
+   "neither": "ded35bec88e64668",
+   "no STARTERS": "ded35bec88e64668",
+   "no TRAINERS": "8e7e042534901b25",
+   "on": "8e7e042534901b25",
+   "ordinary": "ded35bec88e64668"
+  },
+  "OAKS_LAB:RIVAL1:2": {
+   "neither": "eeb998e18ff0cc1d",
+   "no STARTERS": "eeb998e18ff0cc1d",
+   "no TRAINERS": "31c14e6824f388bc",
+   "on": "31c14e6824f388bc",
+   "ordinary": "eeb998e18ff0cc1d"
+  },
+  "OAKS_LAB:RIVAL1:3": {
+   "neither": "7b0e0711989a5326",
+   "no STARTERS": "7b0e0711989a5326",
+   "no TRAINERS": "2a4026e54994ccd2",
+   "on": "2a4026e54994ccd2",
+   "ordinary": "7b0e0711989a5326"
+  },
+  "PEWTER_GYM:BROCK:1": {
+   "neither": "109fb7e2fcec5882",
+   "no STARTERS": "109fb7e2fcec5882",
+   "no TRAINERS": "109fb7e2fcec5882",
+   "on": "109fb7e2fcec5882",
+   "ordinary": "109fb7e2fcec5882"
+  },
+  "PEWTER_GYM:JR_TRAINER_M:1": {
+   "neither": "249fa145e82bce41",
+   "no STARTERS": "8173f12f6fa9ed36",
+   "no TRAINERS": "249fa145e82bce41",
+   "on": "8173f12f6fa9ed36",
+   "ordinary": "249fa145e82bce41"
+  },
+  "ROCKET_HIDEOUT_B4F:GIOVANNI:1": {
+   "neither": "e08ba364f164e3ef",
+   "no STARTERS": "e08ba364f164e3ef",
+   "no TRAINERS": "e08ba364f164e3ef",
+   "on": "e08ba364f164e3ef",
+   "ordinary": "e08ba364f164e3ef"
+  },
+  "ROCKET_HIDEOUT_B4F:ROCKET:16": {
+   "neither": "94cb3d37b1f1e662",
+   "no STARTERS": "b8b61baaa9412268",
+   "no TRAINERS": "94cb3d37b1f1e662",
+   "on": "b8b61baaa9412268",
+   "ordinary": "94cb3d37b1f1e662"
+  },
+  "ROUTE_12:GAMBLER:9": {
+   "neither": "e18912bb7c4b6f73",
+   "no STARTERS": "e18912bb7c4b6f73",
+   "no TRAINERS": "e18912bb7c4b6f73",
+   "on": "e18912bb7c4b6f73",
+   "ordinary": "e18912bb7c4b6f73"
+  },
+  "ROUTE_12:JR_TRAINER_M:9": {
+   "neither": "91f37f9ef69f8953",
+   "no STARTERS": "b52b6e83a7c6de00",
+   "no TRAINERS": "91f37f9ef69f8953",
+   "on": "b52b6e83a7c6de00",
+   "ordinary": "91f37f9ef69f8953"
+  },
+  "ROUTE_3:JR_TRAINER_M:1": {
+   "neither": "249fa145e82bce41",
+   "no STARTERS": "8173f12f6fa9ed36",
+   "no TRAINERS": "249fa145e82bce41",
+   "on": "8173f12f6fa9ed36",
+   "ordinary": "249fa145e82bce41"
+  },
+  "ROUTE_3:LASS:1": {
+   "neither": "a823bf2c2d4a51b1",
+   "no STARTERS": "8a05870e6455ef1e",
+   "no TRAINERS": "a823bf2c2d4a51b1",
+   "on": "8a05870e6455ef1e",
+   "ordinary": "a823bf2c2d4a51b1"
+  },
+  "SAFFRON_GYM:CHANNELER:22": {
+   "neither": "aa88a941c2598184",
+   "no STARTERS": "79ac6f49f7429690",
+   "no TRAINERS": "aa88a941c2598184",
+   "on": "79ac6f49f7429690",
+   "ordinary": "aa88a941c2598184"
+  },
+  "SAFFRON_GYM:CHANNELER:23": {
+   "neither": "9c17546c5f2bf6f9",
+   "no STARTERS": "0979c82d2b0ed181",
+   "no TRAINERS": "9c17546c5f2bf6f9",
+   "on": "0979c82d2b0ed181",
+   "ordinary": "9c17546c5f2bf6f9"
+  },
+  "SAFFRON_GYM:CHANNELER:24": {
+   "neither": "3aa99d6d5db72b33",
+   "no STARTERS": "29bf68575eaf337f",
+   "no TRAINERS": "3aa99d6d5db72b33",
+   "on": "29bf68575eaf337f",
+   "ordinary": "3aa99d6d5db72b33"
+  },
+  "SAFFRON_GYM:PSYCHIC_TR:1": {
+   "neither": "7b8a5e4beef80e45",
+   "no STARTERS": "818a7fb95b3b525e",
+   "no TRAINERS": "7b8a5e4beef80e45",
+   "on": "818a7fb95b3b525e",
+   "ordinary": "7b8a5e4beef80e45"
+  },
+  "SAFFRON_GYM:PSYCHIC_TR:2": {
+   "neither": "b4d7325a4cc63058",
+   "no STARTERS": "83993520fa795bc2",
+   "no TRAINERS": "b4d7325a4cc63058",
+   "on": "83993520fa795bc2",
+   "ordinary": "b4d7325a4cc63058"
+  },
+  "SAFFRON_GYM:PSYCHIC_TR:3": {
+   "neither": "6629d4c3989d1d3d",
+   "no STARTERS": "c98605e57ab10fe5",
+   "no TRAINERS": "6629d4c3989d1d3d",
+   "on": "c98605e57ab10fe5",
+   "ordinary": "6629d4c3989d1d3d"
+  },
+  "SAFFRON_GYM:PSYCHIC_TR:4": {
+   "neither": "f2da6e2b725a94c0",
+   "no STARTERS": "b4a6053c8f8c23db",
+   "no TRAINERS": "f2da6e2b725a94c0",
+   "on": "b4a6053c8f8c23db",
+   "ordinary": "f2da6e2b725a94c0"
+  },
+  "SAFFRON_GYM:SABRINA:1": {
+   "neither": "5add811de016616f",
+   "no STARTERS": "5add811de016616f",
+   "no TRAINERS": "5add811de016616f",
+   "on": "5add811de016616f",
+   "ordinary": "5add811de016616f"
+  },
+  "SECRET_LAB:CHIEF:1": {
+   "neither": "81b187cdff15d8c0",
+   "no STARTERS": "81b187cdff15d8c0",
+   "no TRAINERS": "81b187cdff15d8c0",
+   "on": "81b187cdff15d8c0",
+   "ordinary": "81b187cdff15d8c0"
+  },
+  "SECRET_LAB:SOLDIER:5": {
+   "neither": "a7678c021e6cbe62",
+   "no STARTERS": "02c185c5fc03a2a7",
+   "no TRAINERS": "a7678c021e6cbe62",
+   "on": "02c185c5fc03a2a7",
+   "ordinary": "a7678c021e6cbe62"
+  },
+  "SILPH_CO_11F:GIOVANNI:2": {
+   "neither": "4423f55a1513569b",
+   "no STARTERS": "4423f55a1513569b",
+   "no TRAINERS": "4423f55a1513569b",
+   "on": "4423f55a1513569b",
+   "ordinary": "4423f55a1513569b"
+  },
+  "SS_ANNE_2F:RIVAL2:1": {
+   "neither": "c0958933bb9112c2",
+   "no STARTERS": "63cadeca344b04b4",
+   "no TRAINERS": "3674e25b25a6dde8",
+   "on": "c3f59d3ddc2b4df3",
+   "ordinary": "c0958933bb9112c2"
+  },
+  "SS_ANNE_2F:RIVAL2:2": {
+   "neither": "a1e1dffa7db3fd05",
+   "no STARTERS": "684f72cdc8cfc925",
+   "no TRAINERS": "942735c0c14c6ccb",
+   "on": "e3ad288e019d2407",
+   "ordinary": "a1e1dffa7db3fd05"
+  },
+  "SS_ANNE_2F:RIVAL2:3": {
+   "neither": "1ff0211535524461",
+   "no STARTERS": "dd6bf4e27f8305b8",
+   "no TRAINERS": "03872696fbda6f0c",
+   "on": "eac101a633814bac",
+   "ordinary": "1ff0211535524461"
+  },
+  "VERMILION_GYM:LT_SURGE:1": {
+   "neither": "1b0c8a73743cc022",
+   "no STARTERS": "1b0c8a73743cc022",
+   "no TRAINERS": "1b0c8a73743cc022",
+   "on": "1b0c8a73743cc022",
+   "ordinary": "1b0c8a73743cc022"
+  },
+  "VERMILION_GYM:ROCKER:1": {
+   "neither": "80f2db770384ce72",
+   "no STARTERS": "a9ddac811cbb4125",
+   "no TRAINERS": "80f2db770384ce72",
+   "on": "a9ddac811cbb4125",
+   "ordinary": "80f2db770384ce72"
+  },
+  "VERMILION_GYM:SOLDIER:1": {
+   "neither": "0674d48cbd6b1c62",
+   "no STARTERS": "dbddca8889e4b1ed",
+   "no TRAINERS": "0674d48cbd6b1c62",
+   "on": "dbddca8889e4b1ed",
+   "ordinary": "0674d48cbd6b1c62"
+  },
+  "VERMILION_GYM:SOLDIER:2": {
+   "neither": "bc69851640918eae",
+   "no STARTERS": "b46874818cb1e07d",
+   "no TRAINERS": "bc69851640918eae",
+   "on": "b46874818cb1e07d",
+   "ordinary": "bc69851640918eae"
+  },
+  "VIRIDIAN_GYM:BLACKBELT:6": {
+   "neither": "8f645d47dea1f2bd",
+   "no STARTERS": "b194e2f6b5703b6f",
+   "no TRAINERS": "8f645d47dea1f2bd",
+   "on": "b194e2f6b5703b6f",
+   "ordinary": "8f645d47dea1f2bd"
+  },
+  "VIRIDIAN_GYM:BLACKBELT:7": {
+   "neither": "e87b1ae118602045",
+   "no STARTERS": "2f9cde43a265f795",
+   "no TRAINERS": "e87b1ae118602045",
+   "on": "2f9cde43a265f795",
+   "ordinary": "e87b1ae118602045"
+  },
+  "VIRIDIAN_GYM:BLACKBELT:8": {
+   "neither": "60f7cffff4f513e8",
+   "no STARTERS": "57b5188d55a95023",
+   "no TRAINERS": "60f7cffff4f513e8",
+   "on": "57b5188d55a95023",
+   "ordinary": "60f7cffff4f513e8"
+  },
+  "VIRIDIAN_GYM:COOLTRAINER_M:1": {
+   "neither": "995ceb5bf8c5a329",
+   "no STARTERS": "133201fe5d5aa636",
+   "no TRAINERS": "995ceb5bf8c5a329",
+   "on": "133201fe5d5aa636",
+   "ordinary": "995ceb5bf8c5a329"
+  },
+  "VIRIDIAN_GYM:COOLTRAINER_M:10": {
+   "neither": "158cad27f93be044",
+   "no STARTERS": "91b4a4a4de803218",
+   "no TRAINERS": "158cad27f93be044",
+   "on": "91b4a4a4de803218",
+   "ordinary": "158cad27f93be044"
+  },
+  "VIRIDIAN_GYM:COOLTRAINER_M:9": {
+   "neither": "44331c2c994d14d1",
+   "no STARTERS": "27b6eafef9c95dfd",
+   "no TRAINERS": "44331c2c994d14d1",
+   "on": "27b6eafef9c95dfd",
+   "ordinary": "44331c2c994d14d1"
+  },
+  "VIRIDIAN_GYM:GIOVANNI:3": {
+   "neither": "c1560a059ebfd9b3",
+   "no STARTERS": "c1560a059ebfd9b3",
+   "no TRAINERS": "c1560a059ebfd9b3",
+   "on": "c1560a059ebfd9b3",
+   "ordinary": "c1560a059ebfd9b3"
+  },
+  "VIRIDIAN_GYM:TAMER:3": {
+   "neither": "dadea1c79388160b",
+   "no STARTERS": "ba5835dff60115b9",
+   "no TRAINERS": "dadea1c79388160b",
+   "on": "ba5835dff60115b9",
+   "ordinary": "dadea1c79388160b"
+  },
+  "VIRIDIAN_GYM:TAMER:4": {
+   "neither": "a8c27d1c77d8351a",
+   "no STARTERS": "61128714ee01999c",
+   "no TRAINERS": "a8c27d1c77d8351a",
+   "on": "61128714ee01999c",
+   "ordinary": "a8c27d1c77d8351a"
+  }
+ },
+ "rom": "pokered.gbc",
+ "seed": "AAAA"
+}
