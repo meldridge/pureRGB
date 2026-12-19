@@ -580,6 +580,10 @@ def generator_test(check):
          {"encounters": edited(lambda e: by_name(e, "Champion")["options"].append(
              (None, "ALAKAZAM", "RHYDON", "EXEGGUTOR", "SNORLAX", "RATICATE")))},
          "slot 6: must be KEEP"),
+        ("a change to Oak's Magneton",
+         {"encounters": edited(lambda e: by_name(e, "Prof. Oak")["options"].append(
+             ("PIKACHU", "TAUROS", "EXEGGUTOR", "ARCANINE", None, "GYARADOS")))},
+         "PROF_OAK 1 option 4 slot 1: must be KEEP"),
         ("the same option twice",
          {"encounters": edited(lambda e: by_name(e, "Brock")["options"].append(("GEODUDE", "ONIX")))},
          "the same option twice"),

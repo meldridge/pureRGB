@@ -306,7 +306,7 @@ ENCOUNTERS = [
      "keys": [("SILPH_CO_11F", "GIOVANNI", 2, "$FF, 52, NIDOKING, 53, KANGASKHAN, 53, KINGLER, 55, NIDOQUEEN")],
      "options": [("NIDOKING", "KANGASKHAN", "KINGLER", "NIDOQUEEN"), ("DUGTRIO", "PERSIAN", "RHYDON", "NIDOKING"),
                  ("MAROWAK", "KANGASKHAN", "GOLEM", "NIDOQUEEN")]},
-    {"id": 57, "name": "Prof. Oak", "theme": None, "starter": "oak",
+    {"id": 57, "name": "Prof. Oak", "theme": None, "starter": "oak", "keep": (0,),
      "keys": [("CERULEAN_CAVE_2F", "PROF_OAK", 1,
                "$FE, 70, FLOATING_MAGNETON, 71, TAUROS, 72, EXEGGUTOR, 73, ARCANINE, 74, VENUSAUR, 75 + 128, GYARADOS"),
               ("CERULEAN_CAVE_2F", "PROF_OAK", 2,
