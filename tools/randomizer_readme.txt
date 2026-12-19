@@ -13,7 +13,9 @@ PLAYING
    STATIC    the Pokemon hiding as items in the POWER PLANT. Story
              battles such as SNORLAX keep theirs.
    GIFTS     gift Pokemon and Game Corner prizes
-   TRADES    the Pokemon you receive in in-game trades
+   TRADES    both sides of in-game trades: the Pokemon you receive, and
+             the one each trader asks for, which is always one you can
+             catch near the trader by then
    TRAINERS  most trainers' teams. Gym leaders, the ELITE FOUR, the
              CHAMPION, GIOVANNI and PROF.OAK keep theirs, as do teams
              with special moves.
@@ -26,6 +28,13 @@ PLAYING
              the TMs they show.
    ITEMS     what item balls and hidden items hold, swapped for an item
              of similar value. Key items stay where they are.
+   SHOPS     part of what each shop and TM Pirate sells. VIRIDIAN, the
+             CELADON 4F counter and the Pokemon League's special sellers
+             keep their stock, so Poke Balls and Potions are always on
+             sale. Status heals and Escape Ropes stay put before
+             CELADON, as do the Poke Doll and evolution stones in every
+             shop that sells them. A shop's stock stays the same all
+             game.
    B leaves the screen and starts an ordinary game instead.
 2. Enter a seed of up to 8 characters, or leave it blank for a random one.
 
@@ -33,11 +42,12 @@ The same build, settings and seed always give the same game. In the start
 menu, SELECT on your name shows your settings and seed.
 Legendary Pokemon are never randomized, and never appear in place of others.
 The Mew glitch depends on the seed, as the trainers it relies on may change.
-Shops are not randomized.
 
-Saves from 2.7.8-R1 continue on this version with TMS and ITEMS off, and
-keep the same Pokemon. Saves from this version with TMS or ITEMS on can't
-go back to R1.
+Saves from 2.7.8-R2 and R1 continue on this version with SHOPS off, and
+keep the same Pokemon, TMs and items. With TRADES on, trades not yet made
+ask for a new Pokemon; finished ones stay finished. Saves from this
+version with SHOPS on can't go back to R2 or R1, nor can saves with TMS
+or ITEMS on go back to R1.
 
 RANDOM starts ON. To play ordinary Pure RGB, set RANDOM to OFF on OPTION
 page 5. Saves from ordinary Pure RGB keep their own setting and load as

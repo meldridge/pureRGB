@@ -1,4 +1,4 @@
-db "2.7.8-R2"
+db "2.7.8-R3"
 
 ; wGameInternalVersion values
 	const_def
