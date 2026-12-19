@@ -759,3 +759,179 @@ def open_shop(rom, syms, template, label, seeded=True, flags=ALL_FLAGS, flags2=S
     count = cpu.ram[items]
     return (list(cpu.ram[items + 1:items + 2 + count]),
             cpu.bank == bank and cpu.ram[syms["hLoadedROMBank"][1]] == bank)
+
+
+class MenuCpu(BankedCpu):
+    """Runs the game's own shop and trade dialogue. Hooks stand in for the
+    player where the game waits for input, and skip drawing and sound."""
+
+    def __init__(self, rom, syms):
+        super().__init__(rom, 1)
+        self.syms = syms
+        self.hooks = {}
+
+    def addr(self, name):
+        return self.syms[name][1]
+
+    def read(self, name, size):
+        p = self.addr(name)
+        return bytes(self.ram[p:p + size])
+
+    def write(self, name, data):
+        p = self.addr(name)
+        self.ram[p:p + len(data)] = data
+
+    def step(self):
+        here = (self.bank if self.pc >= 0x4000 else 0, self.pc)
+        if hook := self.hooks.get(here):
+            hook()
+        else:
+            super().step()
+
+    def skip(self):
+        self.pc = self.pop()
+
+    def run_shop(self, label, action=None, slot=0, quantity=1):
+        """Opens the shop at label and, if action is "buy" or "sell", makes
+        one choice of quantity: slot in the stock, or the first bag item.
+        Then backs out and quits."""
+        selected = False
+        self.messages = []
+
+        def text_box():
+            if self.ram[self.addr("wTextBoxID")] == 0x15:  # BUY_SELL_QUIT_MENU
+                choice = 2 if selected or action is None else int(action == "sell")
+                self.ram[self.addr("wChosenMenuItem")] = choice
+            self.ram[self.addr("wMenuExitMethod")] = 1  # confirm
+            self.skip()
+
+        def choose():
+            nonlocal selected
+            if selected:
+                self.pc = self.addr("ExitListMenu")
+                return
+            selected = True
+            self.ram[self.addr("wListScrollOffset")] = max(0, slot - 2)
+            self.ram[self.addr("wCurrentMenuItem")] = min(2, slot)
+            self.pc = self.addr("DisplayListMenuIDLoop.buttonAPressed")
+
+        def amount():
+            self.ram[self.addr("wItemQuantity")] = quantity
+            self.pc = self.addr("DisplayChooseQuantityMenuMinQuantity.printPrice")
+
+        def confirm():
+            self.a = 0
+            self.skip()
+
+        def message():
+            self.messages.append(self.get_hl())
+            self.skip()
+
+        self.hooks = {self.syms[name]: self.skip for name in (
+            "UpdateSprites", "CheckSaveHoverTextScreenTiles", "PlaceUnfilledArrowMenuCursor",
+            "SaveScreenTilesToBuffer1", "LoadScreenTilesFromBuffer1",
+            "PlaySoundWaitForCurrent", "WaitForSoundToFinish")}
+        self.hooks.update({
+            self.syms["PrintText"]: message,
+            self.syms["DisplayTextBoxID"]: text_box,
+            self.syms["DisplayListMenuIDLoop"]: choose,
+            self.syms["DisplayChooseQuantityMenu"]: amount,
+            self.syms["DisplayChooseQuantityMenuMinQuantity.skipHalvingPrice"]: confirm,
+        })
+        self.bank, pointer = self.syms[label]
+        self.ram[self.addr("hLoadedROMBank")] = self.bank
+        self.set_hl(pointer)
+        entry = "DisplayPokemartDialogue" if "Clerk" in label else "DisplayPokemartNoGreeting"
+        self.steps = 0
+        self.run(self.addr(entry))
+        self.hooks.clear()
+
+    def trade(self, index, offered=None):
+        """(request, reward) after talking to trader index: declines, or with
+        offered, picks that species from the party. self.dialogue lists the
+        trade texts shown, by index."""
+        self.dialogue = []
+
+        def message():
+            self.dialogue.append(self.ram[self.addr("wInGameTradeTextPointerTableIndex")])
+            self.skip()
+
+        def answer():
+            self.setf(z=offered is not None)
+            self.skip()
+
+        def select():
+            self.ram[self.addr("wCurPartySpecies")] = offered
+            self.setf(c=False)
+            self.skip()
+
+        self.ram[self.addr("wWhichTrade")] = index
+        self.hooks = {self.syms["PrintText"]: message, self.syms["YesNoChoice"]: answer,
+                      self.syms["DisplayPartyMenu"]: select,
+                      self.syms["InGameTrade_RestoreScreen"]: self.skip}
+        self.call(self.syms, "DoInGameTradeDialogue")
+        self.hooks.clear()
+        return tuple(self.ram[self.addr("wInGameTrade" + side + "MonSpecies")]
+                     for side in ("Give", "Receive"))
+
+
+def menu_game(rom, syms, seed, flags=0, shops=False):
+    """A MenuCpu for a game with these settings; with neither, an ordinary one."""
+    game = MenuCpu(rom, syms)
+    if flags or shops:
+        game.write("wRandoSeedText", encode_seed(seed))
+        game.write("wRandoFlags", bytes([flags]))
+        game.write("wRandoFlags2", bytes([SHOPS_BIT if shops else 0]))
+        game.write("wRandoSaveFormat", bytes([RANDO_SAVE_FORMAT_EXT if shops
+                                              else RANDO_SAVE_FORMAT]))
+    return game
+
+
+def mart_lists(rom, syms):
+    """label -> the stock the ROM holds, for every script_mart list."""
+    lists = {}
+    for path in sorted((ROOT / "data/items/marts").glob("*.asm")):
+        source = re.sub(r";.*", "", path.read_text())
+        for label in re.findall(r"^\s*(\w+)::?\s+script_mart\b", source, re.M):
+            p = rom_offset(syms, label)
+            n = rom[p + 1]
+            assert rom[p] == 0xFE and rom[p + 2 + n] == 0xFF, f"no script_mart at {label}"
+            lists[label] = bytes(rom[p + 2:p + 2 + n])
+    return lists
+
+
+def visit_shop(game, label, length, **menu):
+    """(stock, ok) after a visit through the shop's menus: ok if the list kept
+    its length and terminator, and the caller's bank and closed SRAM came back."""
+    bank = game.syms[label][0]
+    game.run_shop(label, **menu)
+    data = game.read("wItemList", length + 2)
+    ok = (game.bank == bank and game.ram[game.addr("hLoadedROMBank")] == bank and
+          not game.sram_enabled and data[0] == length and data[-1] == 0xFF)
+    return bytes(data[1:-1]), ok
+
+
+def item_price(rom, syms, item):
+    """What a shop charges for item."""
+    if TM01 <= item < TM01 + NUM_TMS:
+        index = item - TM01
+        pair = rom[rom_offset(syms, "TechnicalMachinePrices") + index // 2]
+        return (pair & 15 if index % 2 else pair >> 4) * 1000
+    p = rom_offset(syms, "ItemPrices") + 3 * (item - 1)
+    return int(rom[p:p + 3].hex())
+
+
+def trade_offer(rom, syms, game, index):
+    """(request, reward, ok) for trader index, declined: ok if the trader asked
+    and took no for an answer, named both Pokemon and its nickname as the ROM
+    has them, and closed SRAM again."""
+    request, reward = game.trade(index)
+    names = rom_offset(syms, "MonsterNames")
+    record = rom_offset(syms, "TradeMons") + 14 * index
+    ok = game.dialogue == [0, 1] and not game.sram_enabled  # prompt, refusal
+    for side, species in (("Give", request), ("Receive", reward)):
+        start = names + (species - 1) * 10
+        ok &= (game.read("wInGameTrade" + side + "MonName", 10).split(b"\x50")[0] ==
+               rom[start:start + 10].split(b"\x50")[0])
+    ok &= game.read("wInGameTradeMonNick", 11) == rom[record + 3:record + 14]
+    return request, reward, ok

@@ -545,6 +545,37 @@ def options_page5_test(check):
               f"and OFF at {text.index('OFF')}")
 
 
+def cold_reload_test(rom, syms, check):
+    """A SHOPS game saved and loaded cold, with the SRAM cache wiped, keeps its
+    settings, every shop's stock and every trade's offer."""
+    lists = mart_lists(rom, syms)
+    trades = len(trade_table(rom, syms))
+    for flags in (0, ALL_FLAGS):
+        game = menu_game(rom, syms, "SAVEDKEY", flags, shops=True)
+        game.call(syms, "InitNewGameData")
+        game.write("wPlayerName", b"\x80\x50")
+        offers = [trade_offer(rom, syms, game, i) for i in range(trades)]
+        stock = {label: visit_shop(game, label, len(items))
+                 for label, items in lists.items()}
+        game.call(syms, "SaveGameData")
+        boot = MenuCpu(rom, syms)
+        boot.sram[0x2000:] = game.sram[0x2000:]  # bank 0, the cache, starts blank
+        boot.call(syms, "TryLoadSaveFile")
+        loaded = boot.read("wSaveFileStatus", 1) == b"\x02"
+        boot.call(syms, "RandoContinue")
+        settings = (not boot.flag(C) and boot.read("wRandoFlags2", 1) == bytes([SHOPS_BIT]) and
+                    boot.read("wRandoFlags", 1) == bytes([flags]) and
+                    boot.read("wRandoSeedText", 8) == encode_seed("SAVEDKEY"))
+        changed = [label for label in reversed(lists)
+                   if visit_shop(boot, label, len(lists[label])) != stock[label]]
+        changed += [i for i in reversed(range(trades))
+                    if trade_offer(rom, syms, boot, i) != offers[i]]
+        check(f"cold reload, SHOPS with flags {flags:#04x}: settings, shop stock and "
+              "trade offers come back, and the save is untouched",
+              loaded and settings and not changed and boot.sram[0x2000:] == game.sram[0x2000:],
+              f"loaded {loaded}, settings {settings}, changed {changed[:4]}")
+
+
 def run(ctx, check):
     rom, syms = ctx.rom, ctx.syms
     print("new game gate")
@@ -553,6 +584,7 @@ def run(ctx, check):
     save_lifecycle_test(rom, syms, check)
     option_guard_test(rom, syms, check)
     options_default_test(rom, syms, check)
+    cold_reload_test(rom, syms, check)
 
     print("\nsettings screen wiring")
     settings_screen_test(rom, syms, check)

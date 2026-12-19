@@ -153,9 +153,47 @@ def after_trade_text_test(rom, syms, check):
                   cpu.get_hl() == syms[want][1])
 
 
+def trade_dialogue_test(rom, syms, check):
+    """The game's own trade dialogue: what each trader asks for and offers,
+    refusing, offering the wrong Pokemon, and coming back after the trade."""
+    trades = trade_table(rom, syms)
+    wild_bit = 1 << RANDO_FLAG_BITS["RANDO_WILD"]
+    trades_bit = 1 << RANDO_FLAG_BITS["RANDO_TRADES"]
+    wrong = []
+    for flags in (0, wild_bit, ALL_FLAGS & ~trades_bit):
+        game = menu_game(rom, syms, "GREEN", flags, shops=bool(flags))
+        for which, record in enumerate(trades):
+            request, reward, ok = trade_offer(rom, syms, game, which)
+            if not ok or (request, reward) != record:
+                wrong.append((flags, which, request, reward))
+    check("trade dialogue: TRADES off, each trader names and asks for the original "
+          "Pokemon", not wrong, f"{wrong[:3]}")
+
+    game = menu_game(rom, syms, "GREEN", ALL_FLAGS, shops=True)
+    template = primed(rom, syms, "GREEN")
+    wrong = []
+    for which, (give, get) in enumerate(trades):
+        request, reward, ok = trade_offer(rom, syms, game, which)
+        if not ok or (request, reward) != run_trade(rom, syms, template, which, give, get):
+            wrong.append((which, "offer", request, reward))
+        if game.trade(which, offered=reward) != (request, reward) or game.dialogue != [0, 2]:
+            wrong.append((which, "wrong Pokemon", game.dialogue))  # prompt, not that one
+        if game.read("wCompletedInGameTradeFlags", 2) != bytes(2):
+            wrong.append((which, "a refused trade counted as done"))
+        # a finished trade, the second flag byte included
+        game.write("wCompletedInGameTradeFlags", (1 << which).to_bytes(2, "little"))
+        if game.trade(which)[1] != reward or game.dialogue != [4]:  # the follow-up
+            wrong.append((which, "return visit", game.dialogue))
+        game.write("wCompletedInGameTradeFlags", bytes(2))
+    check("trade dialogue: TRADES on, each trader names what RandoRemapTrade chose, "
+          "turns down the wrong Pokemon and follows up after the trade", not wrong,
+          f"{wrong[:3]}")
+
+
 def run(ctx, check):
     rom, syms = ctx.rom, ctx.syms
     print("trades")
     trade_test(rom, syms, check)
     trade_request_test(rom, syms, check)
     after_trade_text_test(rom, syms, check)
+    trade_dialogue_test(rom, syms, check)

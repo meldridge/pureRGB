@@ -86,6 +86,52 @@ def shop_test(rom, syms, check):
           stock == [ids[i] for i in items] + [0xFF], f"{stock}")
 
 
+def shop_menu_test(rom, syms, check):
+    """Buying and selling through the game's own menus, at stock SHOPS chose,
+    and the purchases the game refuses."""
+    lists = mart_lists(rom, syms)
+    tms = 1 << RANDO_FLAG_BITS["RANDO_TMS"]
+    apex = item_ids()["APEX_CHIP"]
+    for label in ("CeladonMart2FClerk1Text", "CeladonMart2FClerk2Text",
+                  "CeruleanTMKidShop", "IndigoGymGuideShop"):
+        length = len(lists[label])
+        game = menu_game(rom, syms, "GREEN", tms, shops=True)
+        stock, ok = visit_shop(game, label, length)
+        # a changed slot where there is one, which also scrolls the list
+        if label == "IndigoGymGuideShop":
+            slot = stock.index(apex)
+        else:
+            slot = next((i for i in reversed(range(length)) if stock[i] != lists[label][i]),
+                        length - 1)
+        item, price = stock[slot], item_price(rom, syms, stock[slot])
+        game.write("wNumBagItems", b"\x00\xff")
+        game.write("wPlayerMoney", bytes.fromhex(f"{3 * price:06d}"))
+        bought, ok_buy = visit_shop(game, label, length, action="buy", slot=slot, quantity=3)
+        after_buy = game.read("wNumBagItems", 4), game.read("wPlayerMoney", 3)
+        _, ok_sell = visit_shop(game, label, length, action="sell", quantity=2)
+        after_sell = game.read("wNumBagItems", 4), int(game.read("wPlayerMoney", 3).hex())
+        check(f"shop menus: {label} sells 3 of slot {slot} at its price and buys 2 back "
+              "at half, keeping its stock",
+              ok and ok_buy and ok_sell and bought == stock and
+              after_buy == (bytes([1, item, 3, 255]), bytes(3)) and
+              after_sell == (bytes([1, item, 1, 255]), price),
+              f"bought {after_buy}, sold {after_sell}, price {price}")
+
+    label = "CeladonMart2FClerk2Text"
+    full = bytes([30]) + b"".join(bytes([i, 1]) for i in range(1, 31)) + b"\xff"
+    for bag, money, message in ((b"\x00\xff", 0, "PokemartNotEnoughMoneyText"),
+                                (full, 999999, "PokemartItemBagFullText")):
+        game = menu_game(rom, syms, "AAAA", tms, shops=True)
+        cash = bytes.fromhex(f"{money:06d}")
+        game.write("wNumBagItems", bag)
+        game.write("wPlayerMoney", cash)
+        _, ok = visit_shop(game, label, len(lists[label]), action="buy")
+        check(f"shop menus: {message[8:-4]} refuses the sale and changes nothing",
+              ok and game.addr(message) in game.messages and
+              game.read("wNumBagItems", len(bag)) == bag and game.read("wPlayerMoney", 3) == cash)
+
+
 def run(ctx, check):
     print("shops")
     shop_test(ctx.rom, ctx.syms, check)
+    shop_menu_test(ctx.rom, ctx.syms, check)
