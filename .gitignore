@@ -32,3 +32,10 @@ releases/*-R*/
 *.sn*
 *.sa*
 *.sg1
+
+# emulator test harness build outputs
+tools/romtest/binjgb/
+tools/romtest/libromtest.so
+tools/romtest/libromtest.dylib
+tools/romtest/libromtest.dll
+tools/romtest/romtest
