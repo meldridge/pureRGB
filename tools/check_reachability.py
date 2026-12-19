@@ -21,8 +21,10 @@ story state is the first in STORY_STATES in which the walk from Pallet reaches
 it. In that state, a source counts only if the walk from the trader's door
 reaches one of its encounter steps and can walk back from that step to the
 trader, so a one-way ledge or a barrier the player can't yet pass rules it
-out. Traders only reached by sea are walked from their door with every state
-open, which keeps them to their island.
+out. The walk has no Surf, Strength or Poke Flute, so the traders behind them
+are listed in ASSUMED_ARRIVAL with the reason: each is walked from its door
+with every state open, and reported as a local round trip only. Any other
+trader the walk misses fails, as does a listed one it reaches.
 
 Usage: tools/check_reachability.py
 """
@@ -52,6 +54,9 @@ CLEARED_BY = {
                                              "gives the S.S. Ticket"),
     ("CeruleanCity", 30, 8): ("CeruleanTrashedHouse", "Rocket thief in the yard behind the "
                                                       "trashed house: leaves once beaten"),
+    # scripts/CeruleanRocketHouse1F.asm draws the stairs once EVENT_BECAME_CHAMP is set
+    ("CeruleanRocketHouse1F", 3, 1): ("HallOfFame", "stairs to the Rocket's basement: "
+                                                    "appear once the player is Champion"),
 }
 # The Saffron gate guards turn the player back until given a drink from the
 # Celadon Mart roof (scripts/Route5Gate.asm SaffronGatesDefaultScript).
@@ -70,10 +75,24 @@ STORY_STATES = [
     ("Cut", True, {"MtMoonB2F", "BillsHouse", "CeruleanTrashedHouse"}),
     ("drink given", True, {"MtMoonB2F", "BillsHouse", "CeruleanTrashedHouse",
                            "CeladonMartRoof"}),
+    ("Champion", True, {"MtMoonB2F", "BillsHouse", "CeruleanTrashedHouse",
+                        "CeladonMartRoof", "HallOfFame"}),
 ]
+# Traders the walk from Pallet can't reach, because it has no Surf, Strength or
+# Poke Flute: each is walked from its door with every state open, and only its
+# round trip to its sources is checked. Any other trader the walk misses fails.
+ASSUMED_ARRIVAL = {
+    "CinnabarLabFossilRoom": "on Cinnabar Island, reached by Surf",
+    "CinnabarLabTradeRoom": "on Cinnabar Island, reached by Surf",
+    "Route18Gate2F": "past a Snorlax (Poke Flute), or by Surf",
+}
 # Sources a trader must not be offered, so the check itself is checked: before
 # Bill, the guard keeps the Cerulean trade house from Routes 5 and 6.
 TRADE_UNREACHABLE = {"CeruleanTradeHouse": ["Route5", "Route6"]}
+# Negative checks: a mainland trader missing from every walk must fail, and the
+# Rocket's basement must stay shut until Champion.
+MAINLAND_TRADER = "VermilionTradeHouse"
+CHAMPION_ONLY = "CeruleanRocketHouseB1F"
 
 # Each stage: name, Cut allowed, gate maps, gate tables, and maps the walk
 # must not reach (a check that the HM really does block it).
@@ -312,26 +331,32 @@ def cleared_by(opened):
     return {square for square, (by, _) in CLEARED_BY.items() if by in opened}
 
 
-_FROM_PALLET = {}
+def story_reach(maps, by_label, pairs, ledges):
+    """Story state -> the maps the walk from Pallet reaches in it. Walked
+    afresh for each call, so nothing carries over between checks."""
+    return {name: {s[0] for s in walk(maps, by_label, pairs, ledges, cut, cleared_by(opened))}
+            for name, cut, opened in STORY_STATES}
 
 
-def from_pallet(maps, by_label, pairs, ledges, state):
-    """The maps reached from Pallet in a story state, walked once each."""
-    if state not in _FROM_PALLET:
-        _, cut, opened = next(s for s in STORY_STATES if s[0] == state)
-        _FROM_PALLET[state] = {s[0] for s in walk(maps, by_label, pairs, ledges, cut,
-                                                  cleared_by(opened))}
-    return _FROM_PALLET[state]
+def trader_state(trader, reached):
+    """(state, assumed, error): the first story state whose walk from Pallet
+    reaches the trader; for ASSUMED_ARRIVAL, the last state and the reason.
+    error says why the trader can't be placed either way."""
+    for name, _, _ in STORY_STATES:
+        if trader in reached[name]:
+            if trader in ASSUMED_ARRIVAL:
+                return name, None, (f"{trader} is reached from Pallet ({name}): "
+                                    "take it out of ASSUMED_ARRIVAL")
+            return name, None, None
+    if trader in ASSUMED_ARRIVAL:
+        return STORY_STATES[-1][0], ASSUMED_ARRIVAL[trader], None
+    return None, None, f"{trader} isn't reached from Pallet in any story state"
 
 
-def trader_sources(maps, by_label, pairs, ledges, trader):
-    """The trader's story state, and the maps whose encounter steps a player
-    standing at the trader can reach and walk back from."""
-    for name, cut, opened in STORY_STATES:
-        if trader in from_pallet(maps, by_label, pairs, ledges, name):
-            break
-    else:
-        name = "by sea"
+def trader_sources(maps, by_label, pairs, ledges, trader, state):
+    """The maps whose encounter steps a player standing at the trader, in this
+    story state, can reach and walk back from."""
+    _, cut, opened = next(s for s in STORY_STATES if s[0] == state)
     door = by_label[trader]["warps"][0][:2]
     edges = {}
     ahead = walk(maps, by_label, pairs, ledges, cut, cleared_by(opened),
@@ -350,24 +375,47 @@ def trader_sources(maps, by_label, pairs, ledges, trader):
     per_map = {}
     for label, x, y in set(ahead) & back:
         per_map.setdefault(label, set()).add((x, y))
-    return name, {label for label, steps in per_map.items()
-                  if encounter_steps(by_label[label], steps)}
+    return {label for label, steps in per_map.items()
+            if encounter_steps(by_label[label], steps)}
 
 
 def check_trades(maps, by_label, pairs, ledges):
     failed = False
     print("trade requests: sources reachable from each trader and back")
+    reached = story_reach(maps, by_label, pairs, ledges)
     for trader, sources in TRADE_REQUEST_SOURCES:
-        state, valid = trader_sources(maps, by_label, pairs, ledges, trader)
+        state, assumed, error = trader_state(trader, reached)
+        if error:
+            print(f"  FAIL {error}")
+            failed = True
+            continue
+        valid = trader_sources(maps, by_label, pairs, ledges, trader, state)
         listed = set(sources)
         bad = sorted(listed - valid)
-        print(f"  {'FAIL' if bad else 'ok  '} {trader} ({state}): {len(listed)} listed"
+        how = f"local round trip only: {assumed}" if assumed else f"from Pallet: {state}"
+        print(f"  {'FAIL' if bad else 'ok  '} {trader} ({how}): {len(listed)} listed"
               + (f", not reachable and back: {', '.join(bad)}" if bad else ""))
         failed |= bool(bad)
         for label in TRADE_UNREACHABLE.get(trader, []):
             leaked = label in valid
             print(f"  {'FAIL' if leaked else 'ok  '}   {label} out of reach of {trader}")
             failed |= leaked
+
+    # the checks of the check
+    without = {name: maps_reached - {MAINLAND_TRADER} for name, maps_reached in reached.items()}
+    caught = trader_state(MAINLAND_TRADER, without)[2] is not None
+    print(f"  {'ok  ' if caught else 'FAIL'} a mainland trader the walk misses fails "
+          f"({MAINLAND_TRADER} taken out)")
+    early = [name for name, _, _ in STORY_STATES[:-1] if CHAMPION_ONLY in reached[name]]
+    # and it is the stairs that shut it: open them a state early and it opens
+    _, cut, opened = STORY_STATES[-2]
+    stairs = {square for square, (by, _) in CLEARED_BY.items() if by == "HallOfFame"}
+    gated = CHAMPION_ONLY in {s[0] for s in walk(maps, by_label, pairs, ledges, cut,
+                                                 cleared_by(opened) | stairs)}
+    print(f"  {'FAIL' if early or not gated else 'ok  '} {CHAMPION_ONLY} shut before Champion, "
+          "by the stairs" + (f": open at {', '.join(early)}" if early else "")
+          + ("" if gated else ": still shut with the stairs open"))
+    failed |= not caught or bool(early) or not gated
     return failed
 
 
@@ -443,9 +491,14 @@ def main():
     if "--list-trade-sources" in sys.argv:
         land = {p.stem for p in (ROOT / "data/wild/maps").glob("*.asm")
                 if "def_grass_wildmons" in p.read_text()}
+        reached = story_reach(maps, by_label, pairs, ledges)
         for trader, _ in TRADE_REQUEST_SOURCES:
-            state, valid = trader_sources(maps, by_label, pairs, ledges, trader)
-            print(f"{trader} ({state}): {', '.join(sorted(valid & land))}")
+            state, assumed, error = trader_state(trader, reached)
+            if error:
+                print(f"{trader}: {error}")
+                continue
+            valid = trader_sources(maps, by_label, pairs, ledges, trader, state)
+            print(f"{trader} ({assumed or state}): {', '.join(sorted(valid & land))}")
     sys.exit(1 if failed else 0)
 
 
