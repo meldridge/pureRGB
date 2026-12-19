@@ -16,9 +16,14 @@ PLAYING
    TRADES    both sides of in-game trades: the Pokemon you receive, and
              the one each trader asks for, which is always one you can
              catch near the trader by then
-   TRAINERS  most trainers' teams. Gym leaders, the ELITE FOUR, the
-             CHAMPION, GIOVANNI and PROF.OAK keep theirs, as do teams
-             with special moves.
+   TRAINERS  trainers' teams. Most trainers get random Pokemon. Each
+             gym's leader and trainers, the ELITE FOUR, the CHAMPION,
+             GIOVANNI, PROF.OAK and the CHIEF instead field one of a
+             few hand-picked teams, at their usual levels: a gym's
+             teams are all of its type, the ELITE FOUR's mostly of
+             theirs. Leaders keep their signature moves. The CHAMP
+             ARENA, training sessions and the METRONOME gambler on
+             ROUTE 12 keep their teams.
    STARTERS  the three starters. Your rival's starter follows yours in
              every battle, the CHAMPION's included, and PROF.OAK has the
              one neither of you took.
@@ -43,11 +48,13 @@ menu, SELECT on your name shows your settings and seed.
 Legendary Pokemon are never randomized, and never appear in place of others.
 The Mew glitch depends on the seed, as the trainers it relies on may change.
 
-Saves from 2.7.8-R2 and R1 continue on this version with SHOPS off, and
-keep the same Pokemon, TMs and items. With TRADES on, trades not yet made
+Saves from 2.7.8-R3, R2 and R1 continue on this version, and keep the
+same Pokemon, TMs, items and shops. With TRAINERS on, the battles above
+that haven't been fought yet use their new teams. R2 and R1 saves
+continue with SHOPS off. With TRADES on, R1 and R2 trades not yet made
 ask for a new Pokemon; finished ones stay finished. Saves from this
-version with SHOPS on can't go back to R2 or R1, nor can saves with TMS
-or ITEMS on go back to R1.
+version can go back to R3, with R3's teams. Saves with SHOPS on can't
+go back to R2 or R1, nor can saves with TMS or ITEMS on go back to R1.
 
 RANDOM starts ON. To play ordinary Pure RGB, set RANDOM to OFF on OPTION
 page 5. Saves from ordinary Pure RGB keep their own setting and load as

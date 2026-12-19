@@ -40,7 +40,10 @@ Everything below is a change to an upstream file. Test groups are
 
 | Upstream path: label | Fork routine | Must stay true | Check |
 |---|---|---|---|
-| `engine/battle/read_trainer_party.asm`: `ReadTrainer` | `RandoBeginTrainerParty`, `RandoRemapPartySpecies`, `RandoSaveKeptMoves`, `RandoRestoreKeptMoves` | Begin runs once the party is found; remap runs before `AddPartyMon`; the custom moveset pass sits between save and restore, so a rival starter slot keeps its resolved moves | trainers (`trainer_party`, `rival_chain`, `champion_moves`, `brock_moves`) |
+| `engine/battle/read_trainer_party.asm`: `ReadTrainer` | `RandoBeginTrainerParty` (which calls `RandoSelectRoster`), `RandoRemapPartySpecies`, `RandoSaveKeptMoves`, `RandoRestoreKeptMoves` | Begin runs once the party is found, after a training session has swapped in its proxy party, and picks any themed lineup; remap runs before `AddPartyMon`, indexing the lineup by `wEnemyPartyCount`; the custom moveset pass sits between save and restore, so a changed slot keeps the moves of its new species; `LoneMoves` and `TeamMoves` are written after, by slot | trainers (`trainer_party`, `rival_chain`, `champion_moves`, `brock_moves`), rosters |
+| `data/trainers/parties.asm`, `data/trainers/special_moves.asm`, the Gyms' `data/maps/objects/` | `tools/randogen/rosters.py` `ENCOUNTERS`, emitting `data/randomizer/rosters.asm` | Each themed fight is keyed by map, class and party number, and records its party as reviewed. A changed or renumbered party, a new trainer in a Gym, or a special move on a slot that no longer exists stops the generator | rosters (`generator`), `generate_species_pool.py --check` |
+| Scripts that set `wTrainerNo` and `wGymLeaderNo`: the Gyms, the Elite Four rooms, `ChampionsRoom`, `CeruleanCave2F` (Oak), `SecretLab` (the Chief), Giovanni's, and `ChampArena` | `RandoSelectRoster` | A fight's map, class and party number pick its lineup, and the starter balls pick the rival's and Oak's party; Arena parties (tiers 2 and 3) keep R3's teams because no key names them | rosters (`baseline`, `themed`, `starter_slot`), emulator (`themed`) |
+| `scripts/VermilionFitnessClub.asm` and the other training sessions; `engine/battle/get_fitness_trainer_party.asm` | `RandoBeginTrainerParty`, `RandoSelectRoster` | `EVENT_IN_FITNESS_BATTLE` is set for the whole session: both routines leave its proxy parties alone, even for a class and party number a Gym uses | rosters (`exclusions`) |
 | `scripts/OaksLab.asm`: `OaksLabSelectedPokeBallScript`, `OaksLabShowPokeBallPokemonScript`, `OaksLabMonChoiceMenu`, `OaksLabRivalChoosesStarterScript` | `RandoRemapStarters`, `RandoStartersRandomizedFar`, `RandoRecordPlayerStarter`, `RandoRemapCurStarter` | `wPlayerStarter`/`wRivalStarter` hold the ball (STARTER1–3), not the species | trainers (`player_starter`, `starter_sets`) |
 | `engine/events/starter_dex.asm`: `StarterDex` | | Marks the displayed species as well as the three slots | trainers |
 | `scripts/CeladonMart1F.asm`: `CallHome`, `CallOak`; `scripts/ChampionsRoom.asm`: `ChampionsRoomOakCongratulatesPlayerText` | `RandoRemapNamedObject`, `RandoStartersRandomizedFar` | Text names the species the starter became | trainers (`species_hooks`) |
@@ -79,6 +82,7 @@ what they read:
 - Species, base stats, learnsets, evolutions, moves, type matchups: `constants/pokemon_constants.asm`, `data/pokemon/`, `data/moves/moves.asm`, `data/types/type_matchups.asm`.
 - Wild tables and rods: `data/wild/`, and the Old Rod in `engine/items/item_effects.asm`.
 - In-game trades: `data/events/trades.asm`.
+- Trainer parties and special moves: `data/trainers/parties.asm`, `data/trainers/special_moves.asm`, `constants/trainer_constants.asm`, and the Gyms' map objects.
 - Items, prices, key items, TMs: `constants/item_constants.asm`, `data/items/prices.asm`, `data/items/tm_prices.asm`, `data/items/key_items.asm`, `data/items/marts/`.
 - Pickups: `data/maps/objects/`, `data/events/hidden_events.asm`, `data/maps/items/`.
 - Maps for the reachability check: `constants/map_constants.asm`, map headers and objects, blocksets, collision, ledges and tileset headers.
@@ -93,8 +97,8 @@ bytes to their R3 offsets in the `.sav` file: extension at `0x2900`, seed at
 
 1. Diff the old upstream revision against the new one, and look for new callers of the routines above, such as a new encounter path, mart, gift, trade or save step, even where Git reports no conflict.
 2. Merge on a temporary integration branch.
-3. Run `python3 tools/generate_species_pool.py`, then `git diff data/randomizer constants/randomizer_constants.asm`. Explain every change in the generated data.
-4. Run `python3 tools/generate_species_pool.py --check`, `python3 tools/check_reachability.py`, then the test suite on all three colours.
-5. Check new or changed hooks in an emulator.
+3. Run `python3 tools/generate_species_pool.py`, then `git diff data/randomizer constants/randomizer_constants.asm`. Explain every change in the generated data. If the roster source refuses a changed party, review the new party and its options in `tools/randogen/rosters.py`, then update the reviewed party it records.
+4. Run `python3 tools/generate_species_pool.py --check` and `python3 tools/check_reachability.py`. Build the emulator library with `tools/romtest/build.sh`, then run `tools/test_randomizer.py` and `tools/test_emulator.py` on all three colours. With the library built, `test_randomizer.py` runs on binjgb; `--cpu python` runs the slower pure-Python CPU instead.
+5. Check new or changed hooks in an emulator, adding a scenario to `tools/emutest/` where a script reaches them.
 
 Review intended upstream changes separately from this maintenance pass.
