@@ -97,6 +97,60 @@ def save_lifecycle_test(rom, syms, check):
               bytes(boot.ram[ext:ext + 4]) == bytes((SHOPS_BIT, 0, 0, 0)))
 
 
+# Where R1-R3 saves keep the randomizer's bytes, as offsets into the .sav file
+# (bank 1 starts at 0x2000). Fixed by the released builds, not read from this
+# one's symbols: a build that moves them can't read the saves players have.
+SAVE_EXTENSION = 0x2900  # wRandoExtension: wRandoFlags2, then three reserved
+SAVE_SEED = 0x29AD       # wRandoSeedText, eight bytes
+SAVE_FLAGS = 0x29B5      # wRandoFlags
+SAVE_FORMAT = 0x29B6     # wRandoSaveFormat
+SAVE_SUMMED = (0x2598, 0x3523)  # sGameData, up to the checksum byte
+SAVE_CHECKSUM = 0x3523
+
+
+def released_layout_test(rom, syms, check):
+    """The randomizer's save bytes stay where R1-R3 put them: this build writes
+    them there, and reads a save built at those offsets."""
+    flagsaddr = syms["wRandoFlags"][1]
+    seedaddr = syms["wRandoSeedText"][1]
+    ext = syms["wRandoExtension"][1]
+    cpu = BankedCpu(rom, 1)
+    set_seed(cpu, syms, "LAYOUT")
+    cpu.ram[flagsaddr] = 5
+    cpu.ram[syms["wRandoSaveFormat"][1]] = RANDO_SAVE_FORMAT_EXT
+    cpu.ram[ext:ext + 4] = bytes((SHOPS_BIT, 0, 0, 0))
+    name = syms["wPlayerName"][1]
+    cpu.ram[name:name + 2] = b"\x80\x50"
+    cpu.call(syms, "SaveGameData")
+    saved = bytes(cpu.sram)
+    check("save layout: this build writes the randomizer bytes at the R3 offsets",
+          saved[SAVE_EXTENSION:SAVE_EXTENSION + 4] == bytes((SHOPS_BIT, 0, 0, 0)) and
+          saved[SAVE_SEED:SAVE_SEED + 8] == encode_seed("LAYOUT") and
+          saved[SAVE_FLAGS] == 5 and saved[SAVE_FORMAT] == RANDO_SAVE_FORMAT_EXT and
+          saved[SAVE_CHECKSUM] == ~sum(saved[slice(*SAVE_SUMMED)]) & 0xFF)
+
+    # the same game written at the released offsets by hand, on a vanilla save
+    blank = BankedCpu(rom, 1)
+    blank.ram[name:name + 2] = b"\x80\x50"
+    blank.call(syms, "SaveGameData")
+    image = bytearray(blank.sram)
+    image[SAVE_EXTENSION:SAVE_EXTENSION + 4] = bytes((SHOPS_BIT, 0, 0, 0))
+    image[SAVE_SEED:SAVE_SEED + 8] = encode_seed("LAYOUT")
+    image[SAVE_FLAGS] = 5
+    image[SAVE_FORMAT] = RANDO_SAVE_FORMAT_EXT
+    image[SAVE_CHECKSUM] = ~sum(image[slice(*SAVE_SUMMED)]) & 0xFF
+    boot = BankedCpu(rom, 1)
+    boot.sram[:] = image
+    boot.call(syms, "TryLoadSaveFile")
+    boot.call(syms, "RandoCheckSaveBytes")
+    check("save layout: a save with the randomizer bytes at the R3 offsets loads as SHOPS",
+          boot.ram[syms["wSaveFileStatus"][1]] == 2 and not boot.flag(C) and
+          bytes(boot.ram[seedaddr:seedaddr + 8]) == encode_seed("LAYOUT") and
+          boot.ram[flagsaddr] == 5 and
+          boot.ram[syms["wRandoSaveFormat"][1]] == RANDO_SAVE_FORMAT_EXT and
+          bytes(boot.ram[ext:ext + 4]) == bytes((SHOPS_BIT, 0, 0, 0)))
+
+
 def option_guard_test(rom, syms, check):
     """The title screen's OPTION re-saves a loaded game only if this build can
     read it, so a later build's save is left for that build."""
@@ -582,6 +636,7 @@ def run(ctx, check):
     new_game_test(rom, syms, check)
     save_format_test(rom, syms, check)
     save_lifecycle_test(rom, syms, check)
+    released_layout_test(rom, syms, check)
     option_guard_test(rom, syms, check)
     options_default_test(rom, syms, check)
     cold_reload_test(rom, syms, check)

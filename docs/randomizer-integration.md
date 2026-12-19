@@ -16,9 +16,9 @@ Everything below is a change to an upstream file. Test groups are
 
 | Upstream path: label | Fork routine | Must stay true | Check |
 |---|---|---|---|
-| `engine/menus/main_menu.asm`: `MainMenu` | `RandoCheckSaveBytes`, `RandoContinue` | The save is validated before anything is copied out of it, and a refused save is left untouched | saves |
-| `engine/menus/main_menu.asm`: `StartNewGameDebug`; `engine/movie/oak_speech/oak_speech.asm`: `PrepareOakSpeech`, `InitNewGameData` | `RandoNewGame` | The new-game clear stops at `wRandoSeedText` and resumes after `wRandoSaveFormat`; `InitPlayerData` must not clear the 4-byte extension `wRandoExtension`, which `InitNewGameData` keeps on the stack | saves (`new_game`, `save_format`) |
-| `ram/wram.asm` | `wRandoSeedText`, `wRandoFlags`, `wRandoSaveFormat`, `wRandoExtension` (`$D65C`, among the game progress flags) | Offsets are part of save formats 1 and 2: never move them. A new clear or updater over the progress flags must skip the extension | saves (`save_lifecycle`, `cold_reload`) |
+| `engine/menus/main_menu.asm`: `MainMenu` | `RandoCheckSaveBytes`, `RandoContinue` | The save is already in WRAM when its format is checked. The check comes before anything writes the save back: OPTION's re-save, CONTINUE, and `SaveFileUpdateCheck`. A refused save is left untouched | saves (`option_guard`, `save_format`) |
+| `engine/menus/main_menu.asm`: `StartNewGameDebug`; `engine/movie/oak_speech/oak_speech.asm`: `PrepareOakSpeech`, `InitNewGameData` | `RandoNewGame` | `PrepareOakSpeech`'s clear stops at `wRandoSeedText` and resumes after `wRandoSaveFormat`. `InitPlayerData` clears the 4-byte extension `wRandoExtension` along with the progress flags, so `InitNewGameData` saves it on the stack first and restores it afterwards | saves (`new_game`, `save_lifecycle`) |
+| `ram/wram.asm` | `wRandoSeedText`, `wRandoFlags`, `wRandoSaveFormat`, `wRandoExtension` (`$D65C`, among the game progress flags) | Their places in the save file are fixed by R1–R3 saves: never move them, nor anything before them in the save. A new clear or updater over the progress flags must skip the extension | saves (`released_layout`, `save_lifecycle`, `cold_reload`) |
 | `ram/sram.asm` | `sRando*` scratch and caches | Derived data only; the save owns seed and settings | replay (`cache_key`) |
 | `home/overworld.asm`: `LoadMapHeader` | none (fix) | After a save load, the map header is still copied from this ROM | saves (`cold_reload`) |
 | `home/start_menu.asm`: `RedisplayStartMenu`; `engine/menus/custom_list_menu.asm`: `GetStartMenuPrompt` | `RandoShowSeed`, `RandoEnabledFar` | SEED shows only in a randomizer game | manual |
@@ -83,9 +83,11 @@ what they read:
 - Pickups: `data/maps/objects/`, `data/events/hidden_events.asm`, `data/maps/items/`.
 - Maps for the reachability check: `constants/map_constants.asm`, map headers and objects, blocksets, collision, ledges and tileset headers.
 
-The tests also run routines by `.sym` label and read the save at fixed
-offsets, so a renamed label or moved variable fails them rather than passing
-silently.
+The tests run routines by `.sym` label, so a renamed label fails them. Most
+save tests also take addresses from the build's own symbols, so they
+follow a moved variable. Only `released_layout` pins the randomizer's
+bytes to their R3 offsets in the `.sav` file: extension at `0x2900`, seed at
+`0x29AD`, flags at `0x29B5`, format at `0x29B6`, checksum at `0x3523`.
 
 ## Merging a new upstream release
 
