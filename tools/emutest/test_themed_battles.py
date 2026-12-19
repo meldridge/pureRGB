@@ -9,6 +9,7 @@ from .emulator import Button, Emulator
 from .helpers import (
     ROOT,
     boot_continue,
+    event_id,
     face,
     map_id,
     parse_asm_constants,
@@ -281,6 +282,9 @@ def test_champion_then_arena(rom_path: Path, base_sram: bytes) -> None:
     champion = fight("CHAMPIONS_ROOM", "RIVAL3", 1, 0, 3, 1)
     with Emulator(rom_path) as emu:
         boot_continue(emu, base_sram)
+        hof_teams = emu.read_u8("wNumHoFTeams")
+        seed, flags = emu.read_block("wRandoSeedText", 8), emu.read_u8("wRandoFlags")
+        assert not emu.get_event(event_id("EVENT_BECAME_CHAMP"))
         _strong_mon(emu, ("EARTHQUAKE", "THUNDERBOLT"))
         emu.write_u8("wPlayerStarter", species_id("BULBASAUR"))
         emu.write_u8("wRivalStarter", species_id("CHARMANDER"))
@@ -306,6 +310,13 @@ def test_champion_then_arena(rom_path: Path, base_sram: bytes) -> None:
             emu.press(Button.A, hold=4, gap=12)
         assert "CONTINUE" in emu.screen_text(), "never got back to the title after the credits"
         after_hof = emu.read_sram()
+
+    # continuing loads the Hall of Fame's save, not the one before the fight
+    with Emulator(rom_path) as emu:
+        boot_continue(emu, after_hof)
+        assert emu.read_u8("wNumHoFTeams") == hof_teams + 1, "the save has no new Hall of Fame team"
+        assert emu.get_event(event_id("EVENT_BECAME_CHAMP")), "the save isn't the Champion's"
+        assert emu.read_block("wRandoSeedText", 8) == seed and emu.read_u8("wRandoFlags") == flags
 
     with Emulator(rom_path) as emu:
         _enter_battle(emu, after_hof, "CHAMP_ARENA", ("EARTHQUAKE", "THUNDERBOLT"), (8, 6, Button.UP))

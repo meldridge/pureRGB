@@ -35,6 +35,7 @@ from tools.emutest import (
     LockupError,
     StaleMapHeaderError,
     StepStatus,
+    SymbolTable,
 )
 
 NAME_SEED_SCREEN = 5
@@ -256,9 +257,10 @@ def run_fault_injection_checks(rom_path: Path, sram: bytes) -> None:
         )
         emu.tick(30)
 
-    # Use a safe scratch area in WRAM (end of wOverworldMap or unused stack buffer).
-    # We only jump here right before an expected fault, so overwriting 4 bytes is harmless.
-    scratch_addr = 0xDF00
+    # Scratch at the bottom of the stack area, just past the box data, which the
+    # overworld's stack never reaches. We only jump here right before an expected
+    # fault, so overwriting 4 bytes is harmless.
+    scratch_addr = SymbolTable(Path(rom_path).with_suffix(".sym")).addr("wBoxDataEnd")
 
     # 1. Idle check (>150 frames with default lockup_frames=150 must NOT false-trigger)
     with Emulator(rom_path) as emu:
