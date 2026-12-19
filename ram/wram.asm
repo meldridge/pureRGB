@@ -2389,7 +2389,15 @@ wCeruleanCaveB1FCurScript:: db
 wVictoryRoad1FCurScript:: db
 	ds 1 ; unused save file byte
 wLancesRoomCurScript:: db
-	ds 4 ; unused save file 4 bytes
+; PureRGBnote: ADDED: randomizer mode. Save format 2's extension, in what were
+; 4 unused save file bytes. Zero under format 1 and in ordinary games.
+wRandoExtension::
+wRandoFlags2:: db ; second byte of category bits (RANDO_SHOPS...)
+wRandoHmLayout:: db ; reserved for HM progression, 0 for now
+wRandoReserved:: ds 2
+wRandoExtensionEnd::
+ASSERT wRandoExtensionEnd - wRandoExtension == RANDO_EXTENSION_SIZE
+ASSERT wRandoExtension - wLancesRoomCurScript == 1
 wSilphCo10FCurScript:: db
 wSilphCo11FCurScript:: db
 	ds 1 ; unused save file byte

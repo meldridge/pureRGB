@@ -43,6 +43,35 @@ PrepareOakSpeech:
 	ld [hl], CURRENT_INTERNAL_VERSION
 	ret
 
+; PureRGBnote: ADDED: randomizer mode. Both steps clear the randomizer's save
+; format 2 extension, which sits among the game progress flags, after
+; RandoNewGame has filled it in; it's kept on the stack meanwhile.
+InitNewGameData::
+	ld hl, wRandoExtension
+	ld a, [hli]
+	ld e, a
+	ld a, [hli]
+	ld d, a
+	push de
+	ld a, [hli]
+	ld e, a
+	ld d, [hl]
+	push de
+	call PrepareOakSpeech
+	callfar InitPlayerData
+	ld hl, wRandoExtensionEnd - 1
+	pop de
+	ld a, d
+	ld [hld], a
+	ld a, e
+	ld [hld], a
+	pop de
+	ld a, d
+	ld [hld], a
+	ld [hl], e
+	ret
+ASSERT RANDO_EXTENSION_SIZE == 4
+
 ; PureRGBnote: CHANGED: this subroutine was modified to make debug mode (wStatusFlags6 bit 1 = non-zero) skip through it quickly to start debugging faster
 OakSpeech:
 	callfar GBCSetCPU1xSpeed ; shinpokerednote: ADDED: GBC double speed cpu mode messes up oak speech, stay at 1x speed
@@ -60,8 +89,7 @@ ENDC
 .skipMusic
 	call ClearScreen
 	call LoadTextBoxTilePatterns
-	call PrepareOakSpeech
-	callfar InitPlayerData
+	call InitNewGameData ; PureRGBnote: CHANGED: randomizer mode
 	call RunDefaultPaletteCommand	; shinpokerednote: gbcnote: reinitialize the default palette in case the pointers got cleared
 	ld hl, wNumBoxItems
 	ld a, ITEM_INITIAL_PC_ITEM

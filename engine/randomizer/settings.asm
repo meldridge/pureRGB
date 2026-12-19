@@ -6,21 +6,38 @@ RandoNewGame::
 	bit BIT_RANDOMIZER, a
 	ret z
 	call RandoSettingsMenu
+	ld a, [wRandoFlags2]
+	ld b, a
 	ld a, [wRandoFlags]
-	and a
+	or b
 	ret z ; every category off is an ordinary game
 	ld a, NAME_SEED_SCREEN
 	ld [wNamingScreenType], a
 	callfar DisplayNamingScreen
 	call RandoSeedFromBuffer
+; the extension's settings need format 2; without them, format 1 keeps the
+; save playable on builds that predate it
+	ld a, [wRandoFlags2]
+	and a
 	ld a, RANDO_SAVE_FORMAT
+	jr z, .tag
+	ld a, RANDO_SAVE_FORMAT_EXT
+.tag
 	ld [wRandoSaveFormat], a
 	ret
 
 RandoClearSaveBytes:
-	xor a
 	ld hl, wRandoSeedText
 	ld b, wRandoSaveFormat + 1 - wRandoSeedText
+	call RandoClearBytes
+	; fall through
+RandoClearExtension:
+	ld hl, wRandoExtension
+	ld b, RANDO_EXTENSION_SIZE
+	; fall through
+; Zeroes b bytes from hl. Clears carry.
+RandoClearBytes:
+	xor a
 .clear
 	ld [hli], a
 	dec b
@@ -28,8 +45,9 @@ RandoClearSaveBytes:
 	ret
 
 ; Carry if the save just loaded has randomizer bytes this build can't read:
-; an unknown format tag, or a malformed seed or flags. All ten bytes zero is an
-; ordinary game.
+; an unknown format tag, or a malformed seed, flags or extension. All ten bytes
+; zero is an ordinary game. A readable save without format 2 gets its
+; extension zeroed, whatever an older build left in those bytes.
 RandoCheckSaveBytes::
 	ld hl, wRandoSeedText
 	ld b, wRandoSaveFormat + 1 - wRandoSeedText
@@ -40,16 +58,41 @@ RandoCheckSaveBytes::
 	dec b
 	jr nz, .anySet
 	and a
-	ret z
+	jr z, RandoClearExtension
 	ld a, [wRandoSaveFormat]
 	cp RANDO_SAVE_FORMAT
+	jr z, .format1
+	cp RANDO_SAVE_FORMAT_EXT
 	jr nz, .foreign
+; format 2: a known setting in the second flags byte, nothing in the rest
+	ld hl, wRandoFlags2
+	ld a, [hli]
+	and a
+	jr z, .foreign
+	and ~RANDO_KNOWN_FLAGS2
+	jr nz, .foreign
+	ld a, [hli] ; wRandoHmLayout
+	or [hl]
+	inc hl
+	or [hl]
+	jr nz, .foreign
+	jr RandoCheckSeedText
+.format1
 	ld a, [wRandoFlags]
 	and a
 	jr z, .foreign
 	and ~RANDO_KNOWN_FLAGS
 	jr nz, .foreign
-; one to eight printable characters, then nothing but padding
+	call RandoCheckSeedText
+	ret c
+	jr RandoClearExtension
+.foreign
+	scf
+	ret
+
+; Carry unless the seed is one to eight printable characters, then nothing but
+; padding.
+RandoCheckSeedText:
 	ld hl, wRandoSeedText
 	ld a, [hl]
 	cp '@'

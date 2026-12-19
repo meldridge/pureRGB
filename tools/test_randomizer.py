@@ -446,14 +446,23 @@ def save_lifecycle_test(rom, syms, check):
     committed = bytes(cpu.sram[0x2000:])
     check("save: randomizer save differs from vanilla", committed != vanilla_save)
     set_seed(cpu, syms, "NEWGAME")
+    ext = syms["wRandoExtension"][1]
+    cpu.ram[ext:ext + 4] = b"\x01\x02\x03\x04"  # four distinct bytes, to catch a swap
     refresh()
-    cpu.call(syms, "PrepareOakSpeech")
-    cpu.call(syms, "InitPlayerData")
+    cpu.call(syms, "InitNewGameData")
     check("save: new-game initialization leaves committed SRAM unchanged",
           bytes(cpu.sram[0x2000:]) == committed)
     check("save: Oak initialization preserves new seed and settings",
           bytes(cpu.ram[seedaddr:seedaddr + 8]) == encode_seed("NEWGAME") and
           cpu.ram[flagsaddr] == ALL_FLAGS and cpu.ram[syms["wRandoSaveFormat"][1]] == RANDO_SAVE_FORMAT)
+    check("save: Oak initialization preserves the format 2 extension",
+          bytes(cpu.ram[ext:ext + 4]) == b"\x01\x02\x03\x04")
+    pcpu = BankedCpu(rom, 1)
+    pcpu.ram[ext:ext + 4] = b"\x01\x02\x03\x04"
+    pcpu.call(syms, "PrepareOakSpeech")
+    pcpu.call(syms, "InitPlayerData")
+    check("save: without the backup, Oak initialization would clear the extension",
+          bytes(pcpu.ram[ext:ext + 4]) == bytes(4))
     cpu.call(syms, "TryLoadSaveFile")
     check("save: CONTINUE restores seed and positive flags",
           cpu.ram[syms["wSaveFileStatus"][1]] == 2 and
@@ -470,6 +479,30 @@ def save_lifecycle_test(rom, syms, check):
     cpu.call(syms, "LoadMainData")
     check("save: checksum detects seed corruption", cpu.flag(C))
 
+    # A game with only an extension setting, from blank SRAM: new game, save,
+    # cold boot, continue
+    for label, flags1 in (("SHOPS alone", 0), ("SHOPS and every other setting", ALL_FLAGS)):
+        cpu = BankedCpu(rom, 1)
+        set_seed(cpu, syms, "SHOPKEY")
+        cpu.ram[flagsaddr] = flags1
+        cpu.ram[syms["wRandoSaveFormat"][1]] = RANDO_SAVE_FORMAT_EXT
+        cpu.ram[ext:ext + 4] = bytes((SHOPS_BIT, 0, 0, 0))
+        name = syms["wPlayerName"][1]
+        cpu.call(syms, "InitNewGameData")
+        cpu.ram[name:name + 2] = b"\x80\x50"
+        cpu.call(syms, "SaveGameData")
+        saved = bytes(cpu.sram)
+        boot = BankedCpu(rom, 1)
+        boot.sram[:] = saved
+        boot.call(syms, "TryLoadSaveFile")
+        boot.call(syms, "RandoCheckSaveBytes")
+        check(f"save: {label} survives new game, save and reload",
+              boot.ram[syms["wSaveFileStatus"][1]] == 2 and not boot.flag(C) and
+              bytes(boot.ram[seedaddr:seedaddr + 8]) == encode_seed("SHOPKEY") and
+              boot.ram[flagsaddr] == flags1 and
+              boot.ram[syms["wRandoSaveFormat"][1]] == RANDO_SAVE_FORMAT_EXT and
+              bytes(boot.ram[ext:ext + 4]) == bytes((SHOPS_BIT, 0, 0, 0)))
+
 
 def option_guard_test(rom, syms, check):
     """The title screen's OPTION re-saves a loaded game only if this build can
@@ -484,11 +517,16 @@ def option_guard_test(rom, syms, check):
     opts = syms["wOptions3"][1]
     name = syms["wPlayerName"][1]
 
-    for label, fmt, resaved in (("an unknown format", RANDO_SAVE_FORMAT + 1, False),
-                                ("this build's format", RANDO_SAVE_FORMAT, True)):
+    ext = syms["wRandoExtension"][1]
+    for label, fmt, extension, resaved in (
+            ("an unknown format", RANDO_SAVE_FORMAT_EXT + 1, (SHOPS_BIT, 0, 0, 0), False),
+            ("format 1", RANDO_SAVE_FORMAT, (0, 0, 0, 0), True),
+            ("format 2", RANDO_SAVE_FORMAT_EXT, (SHOPS_BIT, 0, 0, 0), True),
+            ("format 2 with an unknown bit", RANDO_SAVE_FORMAT_EXT, (0x80, 0, 0, 0), False)):
         cpu = BankedCpu(rom, 1)
         set_seed(cpu, syms, "OPTION")
         cpu.ram[syms["wRandoSaveFormat"][1]] = fmt
+        cpu.ram[ext:ext + 4] = bytes(extension)
         cpu.ram[name:name + 2] = b"\x80\x50"  # a save is one with a player name
         cpu.call(syms, "SaveGameData")
         before = bytes(cpu.sram)
@@ -558,9 +596,13 @@ def parse_rando_flag_bits():
 
 
 RANDO_FLAG_BITS = parse_rando_flag_bits()
-RANDO_SAVE_FORMAT = int(re.search(r"^DEF RANDO_SAVE_FORMAT EQU (\d+)$",
-                                  (ROOT / "constants/ram_constants.asm").read_text(),
-                                  re.M).group(1))
+RANDO_SAVE_FORMAT, RANDO_SAVE_FORMAT_EXT = (
+    int(re.search(rf"^DEF {name} EQU (\d+)$",
+                  (ROOT / "constants/ram_constants.asm").read_text(), re.M).group(1))
+    for name in ("RANDO_SAVE_FORMAT", "RANDO_SAVE_FORMAT_EXT"))
+SHOPS_BIT = 1 << int(re.search(r"^DEF RANDO_SHOPS EQU (\d+)",  # in wRandoFlags2
+                               (ROOT / "constants/ram_constants.asm").read_text(),
+                               re.M).group(1))
 ALL_FLAGS = (1 << len(RANDO_FLAG_BITS)) - 1
 R1_FLAGS = 0b00111111  # 2.7.8-R1 had six settings; its saves have the rest clear
 GIFT_BIT = 1 << RANDO_FLAG_BITS["RANDO_GIFTS"]
@@ -701,10 +743,13 @@ def new_game_test(rom, syms, check):
     check("new game: typed seed leaves SRAM unchanged",
           bytes(cpu.ram[0xA000:0xC000]) == sram_before)
     cpu.ram[syms["wOptions3"][1]] = 0
+    ext = syms["wRandoExtension"][1]
+    cpu.ram[ext:ext + 4] = b"\xFF" * 4
     sram_before = bytes(cpu.ram[0xA000:0xC000])
     cpu.run(syms["RandoNewGame"][1])
     cpu.run(syms["RandoEnabled"][1])
     check("new game: RANDOM off clears seed, flags and format", cpu.a == 0 and not any(cpu.ram[seedaddr:seedaddr + 10]))
+    check("new game: RANDOM off clears the extension", not any(cpu.ram[ext:ext + 4]))
     check("new game: RANDOM off leaves SRAM unchanged",
           bytes(cpu.ram[0xA000:0xC000]) == sram_before)
     check("seed: shorter entry is canonically padded", enter(cpu, "A") == encode_seed("A"))
@@ -812,6 +857,58 @@ def save_format_test(rom, syms, check):
                         ("seed with a gap", gap), ("seed with a control byte", control_char),
                         ("blank seed", blank)):
         check(f"save: {name} is refused", checked(setup))
+
+    # Format 2's extension: the review's case table
+    ext = syms["wRandoExtension"][1]
+
+    def with_ext(base, tag, extension):
+        def setup(cpu):
+            base(cpu)
+            if tag is not None:
+                cpu.ram[fmt] = tag
+            cpu.ram[ext:ext + 4] = bytes(extension)
+        return setup
+
+    def check_ext(setup):
+        cpu = primed(rom, syms, "SAVEFMT")
+        setup(cpu)
+        before = bytes(cpu.ram[seedaddr:seedaddr + 10])
+        cpu.bank, entry = syms["RandoCheckSaveBytes"]
+        cpu.run(entry)
+        return (cpu.flag(C), bytes(cpu.ram[ext:ext + 4]),
+                bytes(cpu.ram[seedaddr:seedaddr + 10]) == before)
+
+    dirty = (0xFF, 0x12, 0x34, 0x56)
+    for name, setup, refused, kept_ext in (
+            ("ordinary save with dirty spare bytes", with_ext(zero, None, dirty), False, bytes(4)),
+            ("R1 save with dirty spare bytes", with_ext(r1_save, None, dirty), False, bytes(4)),
+            ("format 1 save with dirty spare bytes", with_ext(lambda c: None, None, dirty),
+             False, bytes(4)),
+            ("format 1 save, extension zero", with_ext(lambda c: None, None, bytes(4)),
+             False, bytes(4)),
+            ("format 2 with SHOPS", with_ext(lambda c: None, RANDO_SAVE_FORMAT_EXT,
+                                             (SHOPS_BIT, 0, 0, 0)), False, bytes((SHOPS_BIT, 0, 0, 0))),
+            ("format 2 with SHOPS alone", with_ext(no_flags, RANDO_SAVE_FORMAT_EXT,
+                                                   (SHOPS_BIT, 0, 0, 0)), False,
+             bytes((SHOPS_BIT, 0, 0, 0))),
+            ("format 2 without an extension setting",
+             with_ext(lambda c: None, RANDO_SAVE_FORMAT_EXT, bytes(4)), True, None),
+            ("format 2 with an unknown extension bit",
+             with_ext(lambda c: None, RANDO_SAVE_FORMAT_EXT, (SHOPS_BIT | 0x80, 0, 0, 0)), True, None),
+            ("format 2 with an HM layout", with_ext(lambda c: None, RANDO_SAVE_FORMAT_EXT,
+                                                    (SHOPS_BIT, 1, 0, 0)), True, None),
+            ("format 2 with reserved bytes set", with_ext(lambda c: None, RANDO_SAVE_FORMAT_EXT,
+                                                          (SHOPS_BIT, 0, 0, 1)), True, None),
+            ("format 2 with a blank seed", with_ext(blank, RANDO_SAVE_FORMAT_EXT,
+                                                    (SHOPS_BIT, 0, 0, 0)), True, None),
+            ("format 3", with_ext(lambda c: None, RANDO_SAVE_FORMAT_EXT + 1,
+                                  (SHOPS_BIT, 0, 0, 0)), True, None)):
+        carry, after, seed_kept = check_ext(setup)
+        if refused:
+            check(f"save: {name} is refused", carry)
+        else:
+            check(f"save: {name} is accepted, extension read as {kept_ext.hex()}",
+                  not carry and after == kept_ext and seed_kept, f"got {after.hex()}")
 
     # CONTINUE reloads the map's wild data from the current tables
     cpu = primed(rom, syms, "SAVEFMT")
