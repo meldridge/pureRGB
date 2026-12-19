@@ -635,6 +635,50 @@ def r1_replay_test(rom, syms, check):
               hashlib.sha256(tables).hexdigest()[:16] == digest)
 
 
+def r2_outputs(rom, syms, seed):
+    """What R2 added, per seed: the TM permutation, the species each in-game
+    trade hands over, and pickup rolls for one item per tier over a grid of
+    spots. The first 16 hex digits of each sha256."""
+    template = primed(rom, syms, seed)
+    count = len(re.findall(r"^\tnpctrade ", (ROOT / "data/events/trades.asm").read_text(), re.M))
+    table = rom_offset(syms, "TradeMons")
+    give_addr = syms["wInGameTradeGiveMonSpecies"][1]
+    get_addr = syms["wInGameTradeReceiveMonSpecies"][1]
+    received = bytearray()
+    for i in range(count):
+        cpu = Cpu(rom, syms["RandoRemapTrade"][0])
+        cpu.ram[:] = template.ram
+        cpu.ram[give_addr], cpu.ram[get_addr] = rom[table + 14 * i], rom[table + 14 * i + 1]
+        cpu.run(syms["RandoRemapTrade"][1])
+        received.append(cpu.ram[get_addr])
+    import generate_species_pool as gen
+    ids = gen.parse_item_ids()
+    keys = [(m, s) for m in range(0, 240, 7) for s in range(1, 16, 2)] + list(range(0, 69, 3))
+    rolls = bytes(roll_item(rom, syms, template, ids[item], k)
+                  for item in ("POTION", "REVIVE", "RARE_CANDY") for k in keys)
+    return tuple(hashlib.sha256(bytes(b)).hexdigest()[:16]
+                 for b in (tm_table(rom, syms, seed), received, rolls))
+
+
+# What the 2.7.8-R2 release generated for these seeds, as r2_outputs gives it
+# (TMs, trades, pickups). The same for Red, Blue and Green.
+R2_OUTPUT_DIGESTS = {
+    "A": ("cc1798ef053ff081", "337c9680ec67afd8", "61e99e3b0d663cc3"),
+    "AAAA": ("e76fa8ddd4023dea", "42d72791bd3ac74f", "79f346e4e81ac9c1"),
+    "SAVEDKEY": ("1275e9ffcd24ecf8", "1c3cffd1051cdcf9", "f8fee6934c6c6fde"),
+    0x12345678: ("c2a45b90a890df07", "7b4ecbfe1dd59907", "63449b8cc6830bfb"),
+}
+
+
+def r2_replay_test(rom, syms, check):
+    """An R2 run continued on a later build keeps its TMs, trade offers and
+    pickups."""
+    for seed, digests in R2_OUTPUT_DIGESTS.items():
+        got = r2_outputs(rom, syms, seed)
+        for name, want, have in zip(("TM order", "trade offers", "pickup rolls"), digests, got):
+            check(f"R2 replay: seed {seed} keeps R2's {name}", have == want)
+
+
 def new_game_test(rom, syms, check):
     """New-game choices only change WRAM; loading the old save restores its world."""
     bank, derive = syms["RandoDeriveSeed"]
@@ -2372,6 +2416,7 @@ def main():
     cache_key_test(rom, syms, check)
     save_format_test(rom, syms, check)
     r1_replay_test(rom, syms, check)
+    r2_replay_test(rom, syms, check)
     save_lifecycle_test(rom, syms, check)
     option_guard_test(rom, syms, check)
     options_default_test(rom, syms, check)
