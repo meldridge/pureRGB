@@ -32,14 +32,17 @@ def rand_range_test(rom, syms, check):
     # Only ranges above 128 skew enough to separate from sampling noise here:
     # unfixed, 105 of the 151 starter sets draw twice as often as the other 46.
     # Smaller ranges are biased too (24 by 10%, 50 by 20%), but showing that
-    # needs more draws than the interpreter can do in reasonable time.
-    n = 30_000
+    # needs more draws than the interpreter can do in reasonable time. Comparing
+    # the two groups' average counts needs far fewer draws than checking each
+    # value: when even they agree to about 2% (one standard deviation), and
+    # biased the low values come up twice as often.
+    n = 6_000
     seen = draws(151, n)
     counts = [seen.count(v) for v in range(151)]
-    expected = n / 151
-    worst = max(abs(c - expected) / expected for c in counts)
-    check("rand range 151: evenly spread", worst < 0.30,
-          f"worst bucket {worst:.0%} off expected, bias would be 41%")
+    low, high = sum(counts[:105]) / 105, sum(counts[105:]) / 46
+    check("rand range 151: evenly spread", abs(low / high - 1) < 0.25 and min(counts) > 0,
+          f"low values drawn {low / high:.2f}x as often as high ones, bias would be 2x; "
+          f"fewest draws of one value {min(counts)}")
 
     check("rand range 0: terminates, gives 0", draws(0, 4) == [0] * 4)
     check("rand range 1: terminates, gives 0", draws(1, 4) == [0] * 4)
