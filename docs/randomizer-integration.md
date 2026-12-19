@@ -1,0 +1,98 @@
+# Randomizer integration points
+
+Where the randomizer fork hooks into upstream pureRGB code, and what each hook
+relies on. Use it when merging a new upstream release: a merge Git reports as
+clean can still bypass a hook or break an assumption listed here.
+
+Upstream incorporated: `be5fcab3` (Vortyne/pureRGB master, 2026-12-07). Check
+it with `git merge-base HEAD upstream/master`.
+
+The fork's own code lives in `engine/randomizer/`, `data/randomizer/`,
+`constants/randomizer_constants.asm`, `text/Randomizer.asm` and `tools/`.
+Everything below is a change to an upstream file. Test groups are
+`tools/test_randomizer.py -g <group>`.
+
+## Saves, initialization and menus
+
+| Upstream path: label | Fork routine | Must stay true | Check |
+|---|---|---|---|
+| `engine/menus/main_menu.asm`: `MainMenu` | `RandoCheckSaveBytes`, `RandoContinue` | The save is validated before anything is copied out of it, and a refused save is left untouched | saves |
+| `engine/menus/main_menu.asm`: `StartNewGameDebug`; `engine/movie/oak_speech/oak_speech.asm`: `PrepareOakSpeech`, `InitNewGameData` | `RandoNewGame` | The new-game clear stops at `wRandoSeedText` and resumes after `wRandoSaveFormat`; `InitPlayerData` must not clear the 4-byte extension `wRandoExtension`, which `InitNewGameData` keeps on the stack | saves (`new_game`, `save_format`) |
+| `ram/wram.asm` | `wRandoSeedText`, `wRandoFlags`, `wRandoSaveFormat`, `wRandoExtension` (`$D65C`, among the game progress flags) | Offsets are part of save formats 1 and 2: never move them. A new clear or updater over the progress flags must skip the extension | saves (`save_lifecycle`, `cold_reload`) |
+| `ram/sram.asm` | `sRando*` scratch and caches | Derived data only; the save owns seed and settings | replay (`cache_key`) |
+| `home/overworld.asm`: `LoadMapHeader` | none (fix) | After a save load, the map header is still copied from this ROM | saves (`cold_reload`) |
+| `home/start_menu.asm`: `RedisplayStartMenu`; `engine/menus/custom_list_menu.asm`: `GetStartMenuPrompt` | `RandoShowSeed`, `RandoEnabledFar` | SEED shows only in a randomizer game | manual |
+| `engine/menus/naming_screen.asm`, `constants/menu_constants.asm` (`NAME_SEED_SCREEN`), `constants/charmap.asm` ($76/$77) | settings screen | Seed entry is `RANDO_SEED_LENGTH` long; the SEED prompt tiles stay free | saves (`settings_input`) |
+| `engine/menus/options_menu3.asm`: `Options3InfoTextJumpTable` | `RandomizerInfoText` | | saves (`options_page5`) |
+
+## Wild encounters, rods, AREA and palettes
+
+| Upstream path: label | Fork routine | Must stay true | Check |
+|---|---|---|---|
+| `engine/overworld/wild_mons.asm`: `LoadWildDataCommon` | `RandoRemapWildData` | Every encounter path reads the RAM copy after this; the map is the one in `e` (the Town Map preview passes another map) | species (`wild_data`) |
+| `engine/overworld/wild_mons.asm`: `BillsGardenPondHasMon` | `ApplyRandoSpecies` | Bill's Garden keeps its Pikachu | species |
+| `engine/items/item_effects.asm`: `RodResponse` | `ApplyRandoSpecies` | Old, Good and Super Rod bites all pass through here | species |
+| `data/wild/super_rod.asm`: `CopySuperRodEncounters` | `RandoRemapSuperRodData` | The browser shows what the rod catches | species |
+| `engine/menus/map_pokemon_areas.asm`: `DisplayWildLocations` | `RandoUnmapPokedexNum`, `RandoRemapPokedexNum` | AREA searches by original species and returns the page's species | species (`unmap`) |
+| `engine/overworld/wild_mon_alt_palettes.asm`: `GetWildPokemonPalettes` | `RandoRollWildPalettes` | Runs after the hand-placed flags are copied; slot order unchanged | species (`palette`) |
+
+## Starters, trainers and custom moves
+
+| Upstream path: label | Fork routine | Must stay true | Check |
+|---|---|---|---|
+| `engine/battle/read_trainer_party.asm`: `ReadTrainer` | `RandoBeginTrainerParty`, `RandoRemapPartySpecies`, `RandoSaveKeptMoves`, `RandoRestoreKeptMoves` | Begin runs once the party is found; remap runs before `AddPartyMon`; the custom moveset pass sits between save and restore, so a rival starter slot keeps its resolved moves | trainers (`trainer_party`, `rival_chain`, `champion_moves`, `brock_moves`) |
+| `scripts/OaksLab.asm`: `OaksLabSelectedPokeBallScript`, `OaksLabShowPokeBallPokemonScript`, `OaksLabMonChoiceMenu`, `OaksLabRivalChoosesStarterScript` | `RandoRemapStarters`, `RandoStartersRandomizedFar`, `RandoRecordPlayerStarter`, `RandoRemapCurStarter` | `wPlayerStarter`/`wRivalStarter` hold the ball (STARTER1–3), not the species | trainers (`player_starter`, `starter_sets`) |
+| `engine/events/starter_dex.asm`: `StarterDex` | | Marks the displayed species as well as the three slots | trainers |
+| `scripts/CeladonMart1F.asm`: `CallHome`, `CallOak`; `scripts/ChampionsRoom.asm`: `ChampionsRoomOakCongratulatesPlayerText` | `RandoRemapNamedObject`, `RandoStartersRandomizedFar` | Text names the species the starter became | trainers (`species_hooks`) |
+| `scripts/PowerPlant.asm`: `InitVoltorbBattleCommon` | `RandoRemapStaticOpponent` | Only map-object Pokemon remap; story battles that name a species keep it | trainers (`encounter_rule`) |
+
+## Gifts, prizes, TMs, pickups and dialogue
+
+| Upstream path: label | Fork routine | Must stay true | Check |
+|---|---|---|---|
+| `engine/events/give_pokemon.asm`: `_GivePokemon` | `RandoRemapGift` | Mapped once, at the award | trainers (`species_hooks`) |
+| `engine/events/prize_menu.asm`: `GetPrizeMenuId`, `HandlePrizeChoice`; `scripts/GameCornerPrizeRoom.asm`: `GameCornerPrizeRoomPrizeKingText` | `RandoRemapNamedGift`, `RandoRemapNamedTm`, `RandoUnmapPrizeNum`, `RandoSelectPrizeKingText` | The menu shows what the award gives | trainers (`prize_king`), items (`tm_prize`) |
+| `engine/events/cinnabar_lab.asm`: `LoadFossilItemAndMonName` | `RandoRemapNamedGift` | | trainers |
+| `scripts/FightingDojo.asm`: Hitmonlee/Hitmonchan ball texts | `ApplyRandoGiftSpecies` | | trainers (`presentation`) |
+| `home/give.asm`: `GiveItem`; `scripts/CeruleanTrashedHouse.asm`: `CeruleanTrashedHouseFishingGuruText` | `RandoRemapTm` | Every TM award passes through `GiveItem`; mapped once | items (`tm_give`, `cerulean_robbery`) |
+| `engine/events/pick_up_item.asm`: `PickUpItemCommon`; `engine/events/hidden_items.asm`: `HiddenItemsInit` | `RandoRollGroundItem`, `RandoRollHiddenItem` | | items (`pickup_hook`) |
+| `engine/items/tms.asm`: `TMToMove` | exported for dialogue | | items (`tm_text`) |
+| Text wrappers: the gym and NPC TM texts in `scripts/*Gym.asm`, `CeladonMart3F`, `CeladonMartRoof`, `MrPsychicsHouse`, `SilphCo2F`, `CinnabarLabMetronomeRoom`, `ViridianCity`, `Route12Gate2F`, `CeruleanTrashedHouse`; gift texts in `MtMoonPokecenter`, `FightingDojo`, `CeladonHotel`, `SilphCo7F`; `engine/overworld/learnset_scripts.asm` (Magikarp) | `rando_tm_text`, `rando_gift_text`, `RandoMagikarpGladText` in `engine/randomizer/dialogue.asm` | Each script points at the wrapper, which keeps the original line unless the reward changed | trainers (`presentation`), items (`tm_text`) |
+
+## Shops and trades
+
+| Upstream path: label | Fork routine | Must stay true | Check |
+|---|---|---|---|
+| `home/text_script.asm`: `DisplayPokemartNoGreeting` | `RandoShuffleShop` | Every mart, greeting or not, reaches it after `LoadItemList` and before the menu reads the copied list | shops (`shop`, `shop_menu`) |
+| `data/items/marts/*.asm` | `tools/rando_shops.py` `POLICIES` | Every stock list has a policy; a new or changed list stops the generator. `IndigoPlateauLobbyClerkText` and `IndigoGymGuideSonShop1` are exported for the table | `generate_species_pool.py --check` |
+| `engine/events/in_game_trades.asm`: `DoInGameTradeDialogue`, `AfterTradeChooseText` | `RandoRemapTrade`, `RandoTradesRandomizedFar` | `wWhichTrade` indexes `data/events/trades.asm` and `RandoTradeRequestPools` alike: a reordered or new trade needs its pool | trades (`trade_request`) |
+| `constants/script_constants.asm` `TRADE_FOR_*`, `scripts/*` | `TRADE_REQUEST_SOURCES` | Each pool belongs to the trader whose script starts that trade | trades, `tools/check_reachability.py` |
+| `data/text/text_7.asm` | `_AfterTradeNeutral2Text`, `_AfterTradeNeutral3Text` | | trades (`after_trade_text`) |
+
+## Data the tools read from upstream files
+
+`tools/generate_species_pool.py`, `tools/rando_shops.py`, `tools/randogen/`
+and `tools/check_reachability.py` parse upstream assembly with regular
+expressions. A change of syntax in these files stops them or, worse, changes
+what they read:
+
+- Species, base stats, learnsets, evolutions, moves, type matchups: `constants/pokemon_constants.asm`, `data/pokemon/`, `data/moves/moves.asm`, `data/types/type_matchups.asm`.
+- Wild tables and rods: `data/wild/`, and the Old Rod in `engine/items/item_effects.asm`.
+- In-game trades: `data/events/trades.asm`.
+- Items, prices, key items, TMs: `constants/item_constants.asm`, `data/items/prices.asm`, `data/items/tm_prices.asm`, `data/items/key_items.asm`, `data/items/marts/`.
+- Pickups: `data/maps/objects/`, `data/events/hidden_events.asm`, `data/maps/items/`.
+- Maps for the reachability check: `constants/map_constants.asm`, map headers and objects, blocksets, collision, ledges and tileset headers.
+
+The tests also run routines by `.sym` label and read the save at fixed
+offsets, so a renamed label or moved variable fails them rather than passing
+silently.
+
+## Merging a new upstream release
+
+1. Diff the old upstream revision against the new one, and look for new callers of the routines above, such as a new encounter path, mart, gift, trade or save step, even where Git reports no conflict.
+2. Merge on a temporary integration branch.
+3. Run `python3 tools/generate_species_pool.py`, then `git diff data/randomizer constants/randomizer_constants.asm`. Explain every change in the generated data.
+4. Run `python3 tools/generate_species_pool.py --check`, `python3 tools/check_reachability.py`, then the test suite on all three colours.
+5. Check new or changed hooks in an emulator.
+
+Review intended upstream changes separately from this maintenance pass.

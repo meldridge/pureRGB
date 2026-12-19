@@ -114,8 +114,8 @@ RandoRemapWildData::
 	jp RandoSramOff
 
 ; Remaps the super rod encounters copied into wSuperRodCount for display. The
-; encounter itself is remapped in InitOpponent along with the statics; this is
-; the browser screen, which reads the rom table straight through. Count byte
+; bite itself is remapped in RodResponse, like the other rods; this is the
+; browser screen, which reads the rom table straight through. Count byte
 ; first, then level/species pairs.
 RandoRemapSuperRodData::
 	call RandoSramOn
