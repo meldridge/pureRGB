@@ -14,6 +14,9 @@ side effects are ignored: read the table as a first look, not a verdict.
 
 Usage: tools/randogen/matchups.py THEM US
   e.g. matchups.py GEODUDE:12,ONIX:14 CHARMANDER:13,SQUIRTLE:13,BULBASAUR:13
+       matchups.py --pewter-starters 13
+  The second form pits every starter any seed can give against every Pewter
+  Gym lineup in tools/randogen/rosters.py.
 """
 import re
 import sys
@@ -96,7 +99,55 @@ def best_hit(a, d, moves, chart):
     return best
 
 
+def hp_spent(us, team, moves, chart):
+    """The share of us's HP gone after beating team one by one with its best
+    hit, or None if it can't damage one of them. Each foe gets one hit fewer
+    when us moves first; healing, misses and switching are ignored."""
+    spent = 0.0
+    for t in team:
+        give, _ = best_hit(us, t, moves, chart)
+        if give <= 0:
+            return None
+        hits = -(-100 // max(1, int(give * 100)))  # ceiling, in whole percent
+        take, _ = best_hit(t, us, moves, chart)
+        spent += take * (hits - (1 if us.stats[3] > t.stats[3] else 0))
+    return spent
+
+
+def starters_report(level):
+    """Every starter any seed can hand out, at level, against every Pewter
+    Gym lineup: how much HP beating it alone costs."""
+    from randogen import rosters
+    data = load()
+    moves, chart = data[4], data[5]
+    pool = (gen.ROOT / "data/randomizer/species_pool.asm").read_text()
+    triples = pool.split("RandoStarterTriples::")[1].split("\n\n")[0]
+    starters = sorted({sp for line in re.findall(r"^\tdb ([A-Z_, ]+?)\s*(?:;|$)", triples, re.M)
+                       for sp in (s.strip() for s in line.split(","))})
+    parties = rosters.parse_parties()
+    print(f"starters at level {level} (DVs 8) against Pewter Gym, one on one; "
+          f"HP spent beating the whole lineup, x = can't hurt one")
+    for enc in rosters.ENCOUNTERS:
+        if not any(k[0] == "PEWTER_GYM" for k in enc["keys"]):
+            continue
+        _, cls, number, _ = enc["keys"][0]
+        own = parties[(cls, number)].mons
+        # the party's own lineup first, as the baseline
+        for o in map(rosters.option, [(None,) * len(own)] + enc["options"]):
+            team = [Mon(f"{sp or orig}:{lv}", data, (9, 8, 8, 8)) for sp, (lv, orig) in zip(o["slots"], own)]
+            costs = {}
+            for s in starters:
+                spent = hp_spent(Mon(f"{s}:{level}", data, (8, 8, 8, 8)), team, moves, chart)
+                costs[s] = spent
+            lost = sorted((s for s, c in costs.items() if c is None or c >= 1), key=lambda s: -(costs[s] or 9))
+            print(f"  {enc['name']:<20} {'/'.join(t.name for t in team):<22} "
+                  f"loses {len(lost):>2} of {len(starters)}: "
+                  + ", ".join(f"{s} {'x' if costs[s] is None else f'{costs[s]:.0%}'}" for s in lost))
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--pewter-starters":
+        return starters_report(int(sys.argv[2]))
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
     data = load()
