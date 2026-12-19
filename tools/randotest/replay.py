@@ -53,6 +53,41 @@ def r2_replay_test(rom, syms, check):
             check(f"R2 replay: seed {seed} keeps R2's {name}", have == want)
 
 
+def r3_outputs(rom, syms, seed):
+    """What R3 added, per seed, with every setting on: each shop's stock in
+    shop ID order, and each trade's request and reward in trade order, with
+    WILD on and off. The first 16 hex digits of each sha256."""
+    import rando_shops
+    template = primed(rom, syms, seed)
+    labels = [label for label, _ in sorted(rando_shops.POLICIES.items(),
+                                           key=lambda entry: entry[1][0])]
+    stock = b"".join(bytes(open_shop(rom, syms, template, label)[0]) for label in labels)
+    wild = 1 << RANDO_FLAG_BITS["RANDO_WILD"]
+    offers = [bytes(b for which, (give, get) in enumerate(trade_table(rom, syms))
+                    for b in run_trade(rom, syms, template, which, give, get, flags))
+              for flags in (ALL_FLAGS, ALL_FLAGS & ~wild)]
+    return tuple(hashlib.sha256(b).hexdigest()[:16] for b in [stock] + offers)
+
+
+# What the 2.7.8-R3 release generated for these seeds, as r3_outputs gives it
+# (shops, trades with WILD, trades without). The same for Red, Blue and Green.
+R3_OUTPUT_DIGESTS = {
+    "A": ("559d6e74fb73f293", "16755d29d29d5b77", "3d6c8cf2c2588c10"),
+    "AAAA": ("9af0380a37c03af4", "90bb94d245d836ad", "6084b3998cf61d7d"),
+    "GREEN": ("887213e2716fd7e0", "f46e89a7819b344d", "a1ef89c95dce8d4d"),
+    "SAVEDKEY": ("627684d9879dbc20", "25b27c3834a98cd5", "5b26e09744646b2a"),
+}
+
+
+def r3_replay_test(rom, syms, check):
+    """An R3 run continued on a later build keeps its shop stock and trades."""
+    for seed, digests in R3_OUTPUT_DIGESTS.items():
+        got = r3_outputs(rom, syms, seed)
+        for name, want, have in zip(("shop stock", "trades with WILD", "trades without WILD"),
+                                    digests, got):
+            check(f"R3 replay: seed {seed} keeps R3's {name}", have == want)
+
+
 def cache_key_test(rom, syms, check):
     cpu = primed(rom, syms, "CACHEKEY")
     expected = cached_tables(cpu, syms)
@@ -101,3 +136,4 @@ def run(ctx, check):
     cache_key_test(rom, syms, check)
     r1_replay_test(rom, syms, check)
     r2_replay_test(rom, syms, check)
+    r3_replay_test(rom, syms, check)
