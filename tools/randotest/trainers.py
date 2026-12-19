@@ -511,6 +511,55 @@ def player_starter_test(rom, syms, consts, check):
           recorded(0xFF) == slots[2])
 
 
+def brock_moves_test(rom, syms, check):
+    """Pewter Gym sets wGymLeaderNo, an alias of wLoneAttackNo, to 1, and
+    ReadTrainer then gives Brock's Onix BIDE in its third move slot. That
+    happens after the party is built, so TRAINERS must leave it alone. The Champ
+    Arena rematches run with it clear."""
+    moves = {name: int(n, 16) for name, n in re.findall(
+        r"^\s*const (\w+)\s*;\s*([0-9a-fA-F]+)",
+        (ROOT / "constants/move_constants.asm").read_text(), re.M)}
+    names = {n: i for i, n in parse_species_constants().items()}
+    tc = (ROOT / "constants/trainer_constants.asm").read_text()
+    brock = (int(re.search(r"DEF OPP_ID_OFFSET\s+EQU\s+(\d+)", tc).group(1)) +
+             int(re.search(r"trainer_const BROCK\s*;\s*\$([0-9A-Fa-f]+)", tc).group(1), 16))
+    assert syms["wGymLeaderNo"] == syms["wLoneAttackNo"], "the alias moved"
+    trainers_bit = 1 << RANDO_FLAG_BITS["RANDO_TRAINERS"]
+    states = {"an ordinary game": None, "TRAINERS on": primed(rom, syms, "AAAA"),
+              "TRAINERS off": primed(rom, syms, "AAAA")}
+    count, party_moves = syms["wEnemyPartyCount"][1], syms["wEnemyMon1Moves"][1]
+
+    def read(state, flags, number, leader):
+        cpu = Cpu(rom, syms["ReadTrainer"][0])
+        if state is not None:
+            cpu.ram[:] = state.ram
+            cpu.ram[syms["wRandoFlags"][1]] = flags
+        cpu.ram[syms["hLoadedROMBank"][1]] = cpu.bank
+        cpu.ram[syms["wCurOpponent"][1]] = brock
+        cpu.ram[syms["wTrainerNo"][1]] = number
+        cpu.ram[syms["wLinkState"][1]] = 0
+        cpu.ram[syms["wGymLeaderNo"][1]] = leader
+        cpu.run(syms["ReadTrainer"][1])
+        n = cpu.ram[count]
+        return (list(cpu.ram[count + 1:count + 1 + n]),
+                [bytes(cpu.ram[party_moves + 44 * i:party_moves + 44 * i + 4]) for i in range(n)])
+
+    first = read(None, 0, 1, 1)
+    for label, state in states.items():
+        flags = ALL_FLAGS & ~trainers_bit if label == "TRAINERS off" else ALL_FLAGS
+        species, learned = read(state, flags, 1, 1)
+        control = read(state, flags, 1, 0)
+        check(f"Brock: in {label}, the gym's Onix has BIDE in its third slot, HARDEN without "
+              "the gym's number, and the rest of the party as in an ordinary game",
+              species == [names["GEODUDE"], names["ONIX"]] and
+              learned[1][2] == moves["BIDE"] and control[1][1][2] == moves["HARDEN"] and
+              learned[1][:2] + learned[1][3:] == control[1][1][:2] + control[1][1][3:] and
+              (species, learned) == first, f"{species} {[m.hex() for m in learned]}")
+        rematches = [read(state, flags, number, 0) for number in (2, 3)]
+        check(f"Brock: in {label}, both Champ Arena rematches are as in an ordinary game",
+              rematches == [read(None, 0, number, 0) for number in (2, 3)])
+
+
 def run(ctx, check):
     rom, syms = ctx.rom, ctx.syms
     starters = generate(rom, syms, 0x12345678)[2]
@@ -521,6 +570,7 @@ def run(ctx, check):
     rival_chain_test(rom, syms, 0x12345678, starters, check)
     trainer_party_test(rom, syms, "AAAA", generate(rom, syms, "AAAA")[1], check)
     champion_moves_test(rom, syms, "AAAA", check)
+    brock_moves_test(rom, syms, check)
     player_starter_test(rom, syms, load_constants(ctx.sym_path), check)
 
     print("\nspecies hooks")
