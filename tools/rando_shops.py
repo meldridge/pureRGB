@@ -23,12 +23,10 @@ and fill_order() proves no slot can run out.
 import re
 from pathlib import Path
 
+from randogen.items import key_items, prices, tm_names  # noqa: F401 (tm_names: tests)
+
 ROOT = Path(__file__).resolve().parent.parent
 MARTS = ROOT / "data/items/marts"
-ITEM_PRICES = ROOT / "data/items/prices.asm"
-TM_PRICES = ROOT / "data/items/tm_prices.asm"
-KEY_ITEMS = ROOT / "data/items/key_items.asm"
-ITEM_CONSTANTS = ROOT / "constants/item_constants.asm"
 OUT = ROOT / "data/randomizer/shops.asm"
 
 # label: (stable shop id, stage, policy). Ids key the random stream: never
@@ -95,19 +93,6 @@ def parse_marts():
     return lists
 
 
-def tm_names():
-    return ["TM_" + m for m in re.findall(r"^\s*add_tm (\w+)", ITEM_CONSTANTS.read_text(), re.M)]
-
-
-def prices():
-    out = {name: int(price) for price, name in re.findall(
-        r"^\s*bcd3 (\d+)\s*;\s*(\w+)", ITEM_PRICES.read_text(), re.M)}
-    tm_k = [int(n) for n in re.findall(r"^\s*nybble (\d+)", TM_PRICES.read_text(), re.M)]
-    for name, k in zip(tm_names(), tm_k):
-        out[name] = 1000 * k
-    return out
-
-
 def category(item):
     return "TM" if item.startswith("TM_") else CATEGORY_OF[item]
 
@@ -115,7 +100,7 @@ def category(item):
 def build():
     lists = parse_marts()
     price = prices()
-    keys = set(re.findall(r"^\s*dbit TRUE\s*;\s*(\w+)", KEY_ITEMS.read_text(), re.M))
+    keys = key_items()
     problems = []
     for label in lists.keys() - POLICIES.keys():
         problems.append(f"{label}: a stock list with no policy")

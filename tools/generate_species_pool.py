@@ -27,6 +27,9 @@ import re
 import sys
 from pathlib import Path
 
+# re-exported: the tests read these through this module
+from randogen.items import item_prices, key_items, parse_item_ids  # noqa: F401
+
 ROOT = Path(__file__).resolve().parent.parent
 
 # Replacements must be within this fraction of the original's base stat total,
@@ -810,9 +813,6 @@ def emit_rest(lines, names, NUM_INDEXES, stat_files, dex_name_of_number):
     return lines, starter_sets
 
 
-ITEM_CONSTANTS = ROOT / "constants/item_constants.asm"
-ITEM_PRICES = ROOT / "data/items/prices.asm"
-KEY_ITEMS = ROOT / "data/items/key_items.asm"
 GROUND_ITEMS = ROOT / "data/maps/items/item_location_assignments.asm"
 HIDDEN_ITEMS = ROOT / "data/maps/items/hidden_item_location_assignments.asm"
 MAP_OBJECTS = ROOT / "data/maps/objects"
@@ -822,11 +822,6 @@ ITEM_TIER_BOUNDS = (1000, 4000)
 # Items without a shop price, given a tier by hand: HYPER_BALL ranks with the
 # mid-priced items, between GREAT_BALL and ULTRA_BALL.
 ITEM_TIER_OVERRIDES = {"HYPER_BALL": 2}
-
-
-def parse_item_ids():
-    return {name: int(num, 16) for name, num in re.findall(
-        r"^\s*const (\w+)\s*;\s*\$([0-9A-F]{2})", ITEM_CONSTANTS.read_text(), re.M)}
 
 
 def pickup_items():
@@ -859,9 +854,8 @@ def pickup_items():
 def item_tiers():
     """Tier of each item a pickup may swap, by shop price. Key items stay out,
     so the spots holding them keep them."""
-    prices = {name: int(price) for price, name in re.findall(
-        r"^\s*bcd3 (\d+)\s*;\s*(\w+)", ITEM_PRICES.read_text(), re.M)}
-    keys = set(re.findall(r"^\s*dbit TRUE\s*;\s*(\w+)", KEY_ITEMS.read_text(), re.M))
+    prices = item_prices()
+    keys = key_items()
     tiers = {}
     for item in pickup_items():
         if item in keys:
