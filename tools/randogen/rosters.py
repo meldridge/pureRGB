@@ -5,10 +5,12 @@ game with TRAINERS on picks one option per encounter from the seed (stream 8,
 keyed by the encounter's id), so the same fight always fields the same team.
 
 An option gives a species per party slot, or KEEP for the original, and may
-author four moves for a slot. Levels, palette flags and party size stay the
-party's own. In a party with a custom moveset ($FD), a slot that keeps its
-species keeps its custom moves; a changed slot keeps the moves the game gave
-the new species, unless the option authors them. The rival's and Oak's starter
+author four moves for a slot: only where the species' own moves are clearly
+poor, as authored moves keep the PP of the moves they replace. Levels,
+palette flags and party size stay the party's own. In a party with a custom
+moveset ($FD), a slot that keeps its species keeps its custom moves; a
+changed slot keeps the moves the game gave the new species, unless the option
+authors them. The rival's and Oak's starter
 slots stay with STARTERS: an option leaves them as KEEP, and the ROM passes over
 any option that already fields the species the starter has become.
 
@@ -39,14 +41,12 @@ ENCOUNTERS = [
     {"id": 3, "name": "Lance", "theme": "DRAGON", "rule": "core",
      "keys": [("LANCES_ROOM", "LANCE", 1)],
      # four Dragon types (all the ordinary ones fit for level 66 up) and
-     # Dragonite as ace
+     # Dragonite as ace. Victreebel's own moves carry Egg Bomb, a Dragon move
+     # in PureRGB, so it needs no authored set
      "options": [
-         {"slots": (KEEP, KEEP, KEEP, "VICTREEBEL", KEEP, KEEP),
-          "moves": {3: ("RAZOR_LEAF", "DRAGON_RAGE", "SLEEP_POWDER", "SLAM")}},
-         {"slots": ("VICTREEBEL", "SEADRA", "CHARIZARD", "DRAGONAIR", "GYARADOS", KEEP),
-          "moves": {0: ("RAZOR_LEAF", "DRAGON_RAGE", "SLEEP_POWDER", "SLAM")}},
-         {"slots": ("AERODACTYL", "VICTREEBEL", "DRAGONAIR", "SEADRA", "CHARIZARD", KEEP),
-          "moves": {1: ("RAZOR_LEAF", "DRAGON_RAGE", "SLEEP_POWDER", "SLAM")}},
+         (KEEP, KEEP, KEEP, "VICTREEBEL", KEEP, KEEP),
+         ("VICTREEBEL", "SEADRA", "CHARIZARD", "DRAGONAIR", "GYARADOS", KEEP),
+         ("AERODACTYL", "VICTREEBEL", "DRAGONAIR", "SEADRA", "CHARIZARD", KEEP),
      ]},
     {"id": 4, "name": "Champion", "theme": None, "starter": "rival",
      "keys": [("CHAMPIONS_ROOM", "RIVAL3", 1), ("CHAMPIONS_ROOM", "RIVAL3", 2),

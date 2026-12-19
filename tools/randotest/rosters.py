@@ -344,9 +344,9 @@ def prototype_test(r, check):
                moves_follow_species(k))
     victreebel = [mons[i][3] for _, _, mons in games("LANCES_ROOM:LANCE:1")
                   for i in range(len(mons)) if r.name.get(mons[i][0]) == "VICTREEBEL"]
-    expect("R4 Lance: Victreebel gets the moves its lineup authors",
+    expect("R4 Lance: Victreebel gets its own moves, not the slot's custom ones",
            victreebel and all(ms == tuple(move[m] for m in
-                                         ("RAZOR_LEAF", "DRAGON_RAGE", "SLEEP_POWDER", "SLAM"))
+                                         ("VICEGRIP", "EGG_BOMB", "SELFDESTRUCT", "GROWTH"))
                               for ms in victreebel), f"{len(victreebel)} seen")
 
     k = "LANCES_ROOM:LANCE:1"
