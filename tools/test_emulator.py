@@ -26,6 +26,7 @@ from tools.emutest.emulator import _default_lib_path, set_failure_artifact_targe
 from tools.emutest.helpers import make_base_save
 from tools.emutest.smoke_new_game import run_fault_injection_checks
 from tools.emutest.test_overworld_paths import TESTS as OVERWORLD_TESTS
+from tools.emutest.test_themed_battles import TESTS as THEMED_TESTS
 from tools.emutest.test_save_compat import TESTS as SAVE_COMPAT_TESTS
 from tools.emutest.test_ui_menus import TESTS as UI_MENU_TESTS
 
@@ -39,6 +40,7 @@ def _all_tests():
         ("save", SAVE_COMPAT_TESTS),
         ("ui", UI_MENU_TESTS),
         ("overworld", OVERWORLD_TESTS),
+        ("themed", THEMED_TESTS),
         ("harness", [_test_fault_injection]),
     ]
     out = []
