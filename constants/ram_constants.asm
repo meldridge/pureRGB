@@ -275,9 +275,11 @@ DEF RANDO_SHOPS EQU 0    ; what shops stock
 DEF RANDO_NUM_SETTINGS2 EQU 1
 DEF RANDO_KNOWN_FLAGS2 EQU (1 << RANDO_NUM_SETTINGS2) - 1
 DEF RANDO_EXTENSION_SIZE EQU 4
-; The settings screen: a row per category from row 3, then START after a gap.
-DEF RANDO_CONFIRM_ROW EQU RANDO_NUM_SETTINGS
-DEF RANDO_CONFIRM_ARROW_Y EQU 4 + RANDO_NUM_SETTINGS
+; The settings screen: a row per category from row 3, wRandoFlags then
+; wRandoFlags2, then START after a gap.
+DEF RANDO_NUM_ROWS EQU RANDO_NUM_SETTINGS + RANDO_NUM_SETTINGS2
+DEF RANDO_CONFIRM_ROW EQU RANDO_NUM_ROWS
+DEF RANDO_CONFIRM_ARROW_Y EQU 4 + RANDO_NUM_ROWS
 
 ; Tags a randomizer save in wRandoSaveFormat. A save with any other tag, or
 ; with randomizer bytes but no tag, is refused rather than reinterpreted.

@@ -604,6 +604,11 @@ SHOPS_BIT = 1 << int(re.search(r"^DEF RANDO_SHOPS EQU (\d+)",  # in wRandoFlags2
                                (ROOT / "constants/ram_constants.asm").read_text(),
                                re.M).group(1))
 ALL_FLAGS = (1 << len(RANDO_FLAG_BITS)) - 1
+# The settings screen's rows: wRandoFlags's bits, then wRandoFlags2's
+NUM_ROWS = len(RANDO_FLAG_BITS) + int(re.search(
+    r"^DEF RANDO_NUM_SETTINGS2 EQU (\d+)",
+    (ROOT / "constants/ram_constants.asm").read_text(), re.M).group(1))
+ALL_ROWS = (1 << NUM_ROWS) - 1
 R1_FLAGS = 0b00111111  # 2.7.8-R1 had six settings; its saves have the rest clear
 GIFT_BIT = 1 << RANDO_FLAG_BITS["RANDO_GIFTS"]
 # (seeded, flags) for a gift's dialogue: plain game, all off, all but gifts,
@@ -2183,12 +2188,14 @@ def settings_runtime_test(rom, syms, check):
     cpu = Cpu(rom, syms["RandoSettingArrowCoord"][0])
     tilemap = syms["wTileMap"][1]
     table = rom_offset(syms, "RandoSettingCursors")
-    for mask in (0, ALL_FLAGS, 0b01010101, 0b10101010, 0b00001111, 0b11110000):
-        for row in range(len(RANDO_FLAG_BITS)):
-            cpu.d, cpu.e = mask, row
+    for mask in (0, ALL_ROWS, 0b101010101, 0b010101010, 0b000001111, 0b111110000):
+        for row in range(NUM_ROWS):
+            cpu.ram[syms["wRandoFlags"][1]] = mask & 0xFF
+            cpu.ram[syms["wRandoFlags2"][1]] = mask >> 8
+            cpu.e = row
             cpu.run(syms["RandoSettingArrowCoord"][1])
             pair = table + 4 * row + (0 if mask & (1 << row) else 2)
-            check(f"settings: flags {mask:08b}, row {row} arrow matches positive bit",
+            check(f"settings: flags {mask:09b}, row {row} arrow matches positive bit",
                   cpu.get_hl() == int.from_bytes(rom[pair:pair + 2], "little"))
     cpu.bank = syms["DisplayNamingScreenWrap.checkSeedLength"][0]
     cpu.ram[syms["wNamingScreenNameLength"][1]] = 8
@@ -2214,7 +2221,7 @@ def settings_input_test(rom, syms, check):
         cpu.push(0xF000)
         for _ in range(500_000):
             if cpu.pc == 0xF000:
-                return cpu.ram[syms["wRandoFlags"][1]]
+                return cpu.ram[syms["wRandoFlags"][1]] | cpu.ram[syms["wRandoFlags2"][1]] << 8
             if cpu.pc in frame:
                 cpu.pc = cpu.pop()
             elif cpu.pc == joypad:
@@ -2224,21 +2231,71 @@ def settings_input_test(rom, syms, check):
                 cpu.step()
         raise AssertionError(f"settings screen did not return for {keys}")
 
-    check("settings input: START takes every category", choose([START]) == ALL_FLAGS)
+    shops = SHOPS_BIT << 8
+    check("settings input: START takes every category", choose([START]) == ALL_ROWS)
     check("settings input: B backs out to an ordinary game", choose([RIGHT, B]) == 0)
     check("settings input: RIGHT on the first row turns WILD off",
-          choose([RIGHT, START]) == ALL_FLAGS & ~bit["RANDO_WILD"])
+          choose([RIGHT, START]) == ALL_ROWS & ~bit["RANDO_WILD"])
     check("settings input: a lower row turns TRAINERS off",
-          choose([DOWN] * 4 + [LEFT, START]) == ALL_FLAGS & ~bit["RANDO_TRAINERS"])
+          choose([DOWN] * 4 + [LEFT, START]) == ALL_ROWS & ~bit["RANDO_TRAINERS"])
     check("settings input: toggling twice turns a row back on",
-          choose([DOWN, RIGHT, LEFT, START]) == ALL_FLAGS)
+          choose([DOWN, RIGHT, LEFT, START]) == ALL_ROWS)
     check("settings input: A on START confirms, and the cursor stops there",
-          choose([DOWN] * (len(RANDO_FLAG_BITS) + 2) + [A]) == ALL_FLAGS)
-    check("settings input: the last row turns ITEMS off",
-          choose([DOWN] * (len(RANDO_FLAG_BITS) - 1) + [RIGHT, START])
-          == ALL_FLAGS & ~bit["RANDO_ITEMS"])
+          choose([DOWN] * (NUM_ROWS + 2) + [A]) == ALL_ROWS)
+    check("settings input: the eighth row turns ITEMS off",
+          choose([DOWN] * 7 + [RIGHT, START]) == ALL_ROWS & ~bit["RANDO_ITEMS"])
+    check("settings input: the ninth row turns SHOPS off",
+          choose([DOWN] * 8 + [RIGHT, START]) == ALL_ROWS & ~shops)
+    only_shops = [RIGHT, DOWN] * 8 + [START]  # every row but the last off
+    check("settings input: SHOPS can be the only setting", choose(only_shops) == shops)
     check("settings input: A on a category row does nothing",
-          choose([A, START]) == ALL_FLAGS)
+          choose([A, START]) == ALL_ROWS)
+
+    # The whole new-game choice: settings, then the seed (the naming screen
+    # answers at once, and the seed's text isn't shown), then the format tag
+    src = (ROOT / "constants/ram_constants.asm").read_text()
+    random_bit = 1 << int(re.search(r"const BIT_RANDOMIZER\s*;\s*(\d+)", src).group(1))
+    naming = syms["DisplayNamingScreen"]
+    print_text = syms["PrintText"][1]
+    seedaddr = syms["wRandoSeedText"][1]
+    ext = syms["wRandoExtension"][1]
+
+    def new_game(keys):
+        cpu = Cpu(rom, syms["RandoNewGame"][0])
+        cpu.ram[syms["hLoadedROMBank"][1]] = cpu.bank  # for the far call to come back
+        cpu.ram[syms["wOptions3"][1]] = random_bit
+        cpu.ram[ext:ext + 4] = b"\xFF" * 4
+        keys = list(keys)
+        cpu.pc = syms["RandoNewGame"][1]
+        cpu.push(0xF000)
+        for _ in range(2_000_000):
+            if cpu.pc == 0xF000:
+                return (bytes(cpu.ram[seedaddr:seedaddr + 10]), bytes(cpu.ram[ext:ext + 4]))
+            if cpu.pc in frame or cpu.pc == print_text:
+                cpu.pc = cpu.pop()
+            elif cpu.pc == naming[1] and cpu.bank == naming[0]:
+                buf = syms["wStringBuffer"][1]
+                cpu.ram[buf:buf + 9] = encode_seed("NEWSHOPS") + b"\x50"
+                cpu.pc = cpu.pop()
+            elif cpu.pc == joypad:
+                cpu.ram[joy5] = keys.pop(0) if keys else 0
+                cpu.pc = cpu.pop()
+            else:
+                cpu.step()
+        raise AssertionError(f"new game did not return for {keys}")
+
+    seeded = encode_seed("NEWSHOPS")
+    for label, keys, flags, fmt, extension in (
+            ("every setting", [START], ALL_FLAGS, RANDO_SAVE_FORMAT_EXT, (SHOPS_BIT, 0, 0, 0)),
+            ("SHOPS alone", only_shops, 0, RANDO_SAVE_FORMAT_EXT, (SHOPS_BIT, 0, 0, 0)),
+            ("everything but SHOPS", [DOWN] * 8 + [RIGHT, START], ALL_FLAGS,
+             RANDO_SAVE_FORMAT, (0, 0, 0, 0))):
+        got = new_game(keys)
+        check(f"new game: {label} takes a seed and writes format {fmt}",
+              got == (seeded + bytes((flags, fmt)), bytes(extension)), f"{got}")
+    got = new_game([B])
+    check("new game: B leaves every byte, the extension too, zero",
+          got == (bytes(10), bytes(4)), f"{got}")
 
 
 def settings_screen_test(rom, syms, check):
@@ -2264,7 +2321,7 @@ def settings_screen_test(rom, syms, check):
     rows = [(i, t) for i, t in enumerate(lines)
             if toggle(t, "ON") is not None and toggle(t, "OFF") is not None]
 
-    n = len(RANDO_FLAG_BITS)
+    n = NUM_ROWS
     tilemap = syms["wTileMap"][1]
     table = rom_offset(syms, "RandoSettingCursors")
     words = [int.from_bytes(rom[table + 2 * i:table + 2 * i + 2], "little") - tilemap
@@ -2294,14 +2351,13 @@ def settings_screen_test(rom, syms, check):
     # where the drawing code puts the confirm arrow
     cpu = Cpu(rom, syms["RandoDrawArrows"][0])
     cpu.ram[syms["wCurrentMenuItem"][1]] = n
-    cpu.d = 0
     cpu.run(syms["RandoDrawArrows"][1])
     screen = cpu.ram[tilemap:tilemap + 360]
     filled = [i for i in range(360) if screen[i] == 0xED]  # ▶
     confirm_y = filled[0] // 20 if len(filled) == 1 and filled[0] % 20 == 1 else None
 
     check("settings screen: a row of text per setting",
-          len(rows) == n, f"{len(rows)} rows of text, RANDO_NUM_SETTINGS is {n}")
+          len(rows) == n, f"{len(rows)} rows of text, RANDO_NUM_ROWS is {n}")
     check("settings screen: an on/off cursor pair per setting",
           len(cursors) == 2 * n, f"{len(cursors)} cursors for {n} settings")
     if len(rows) != n or len(cursors) != 2 * n:

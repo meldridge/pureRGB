@@ -203,25 +203,23 @@ InventSeedText:
 	ld [hl], '@'
 	ret
 
-; Choose the categories for this save. B backs out to an ordinary game.
+; Choose the categories for this save, straight into wRandoFlags and
+; wRandoFlags2. B backs out to an ordinary game.
 RandoSettingsMenu:
 	ld a, 1
 	ldh [hAutoBGTransferEnabled], a
 	xor a
 	ld [wCurrentMenuItem], a
-	ld d, RANDO_KNOWN_FLAGS ; every category on
-	push de
+	ld a, RANDO_KNOWN_FLAGS ; every category on
+	ld [wRandoFlags], a
+	ld a, RANDO_KNOWN_FLAGS2
+	ld [wRandoFlags2], a
 	call RandoDrawSettings ; the parts that never change, drawn the once
-	pop de
 .redraw
-	push de
 	call RandoDrawArrows
-	pop de
 .waitInput
-	push de
 	rst _DelayFrame
 	call JoypadLowSensitivity
-	pop de
 	ldh a, [hJoy5]
 	ld b, a
 	and a
@@ -248,12 +246,11 @@ RandoSettingsMenu:
 	bit B_PAD_A, b
 	jr z, .waitInput
 .accept
-	ld a, d
-	ld [wRandoFlags], a
 	ret
 .cancel
 	xor a
 	ld [wRandoFlags], a
+	ld [wRandoFlags2], a
 	ret
 .up
 	ld a, [wCurrentMenuItem]
@@ -270,21 +267,33 @@ RandoSettingsMenu:
 	ld [wCurrentMenuItem], a
 	jr .redraw
 
-; Flips the bit for the row the cursor is on. d = the flags.
+; Flips the setting on the row the cursor is on.
 RandoToggleSetting:
 	ld a, [wCurrentMenuItem]
+	ld e, a
+	call RandoSettingBit
+	xor [hl]
+	ld [hl], a
+	ret
+
+; hl = the flags byte holding row e's setting, a = its bit. Rows past the
+; first byte's settings go on into wRandoFlags2. Leaves de alone.
+RandoSettingBit:
+	ld hl, wRandoFlags
+	ld a, e
+	cp RANDO_NUM_SETTINGS
+	jr c, .gotByte
+	sub RANDO_NUM_SETTINGS
+	ld hl, wRandoFlags2
+.gotByte
 	ld b, a
 	inc b
 	ld a, 1
 .mask
 	dec b
-	jr z, .gotMask
+	ret z
 	add a
 	jr .mask
-.gotMask
-	xor d
-	ld d, a
-	ret
 
 ; The border and the labels, which nothing later disturbs.
 RandoDrawSettings:
@@ -301,7 +310,8 @@ RandoDrawSettings:
 	res BIT_SINGLE_SPACED_LINES, [hl]
 	ret
 
-; d = the flags, wCurrentMenuItem = the row the cursor is on. Only the arrows
+; Settings from wRandoFlags and wRandoFlags2, wCurrentMenuItem = the row the
+; cursor is on. Only the arrows
 ; are touched: redrawing the whole screen for each keypress makes it flicker,
 ; since the tilemap reaches vram a few rows at a time.
 RandoDrawArrows:
@@ -317,7 +327,7 @@ RandoDrawArrows:
 	ld [hl], '▷'
 	inc e
 	ld a, e
-	cp RANDO_NUM_SETTINGS
+	cp RANDO_NUM_ROWS
 	jr nz, .rowLoop
 
 	hlcoord 1, RANDO_CONFIRM_ARROW_Y
@@ -333,18 +343,10 @@ RandoDrawArrows:
 	ld [hl], '▶'
 	ret
 
-; hl = where row e's arrow goes, given the flags in d. Leaves de alone.
+; hl = where row e's arrow goes, given its setting. Leaves de alone.
 RandoSettingArrowCoord:
-	ld a, 1
-	ld b, e
-	inc b
-.mask
-	dec b
-	jr z, .gotMask
-	add a
-	jr .mask
-.gotMask
-	and d
+	call RandoSettingBit
+	and [hl]
 	ld c, 0
 	jr nz, RandoSettingSlot
 	ld c, 2 ; the off column is the second entry of the pair
@@ -367,7 +369,7 @@ RandoSettingSlot:
 
 ; On and off cursor positions for each category row, in pairs, in bit order.
 RandoSettingCursors:
-FOR n, RANDO_NUM_SETTINGS
+FOR n, RANDO_NUM_ROWS
 	dwcoord 11, 3 + n
 	dwcoord 15, 3 + n
 ENDR
@@ -385,8 +387,10 @@ RandoSettingsText:
 	next " STARTERS  ON  OFF"
 	next " TMS       ON  OFF"
 	next " ITEMS     ON  OFF"
+	next " SHOPS     ON  OFF"
 	next " "
 	next " START@"
 ASSERT RANDO_WILD == 0 && RANDO_STATICS == 1 && RANDO_GIFTS == 2 \
 	&& RANDO_TRADES == 3 && RANDO_TRAINERS == 4 && RANDO_STARTERS == 5 \
-	&& RANDO_TMS == 6 && RANDO_ITEMS == 7
+	&& RANDO_TMS == 6 && RANDO_ITEMS == 7 && RANDO_SHOPS == 0 \
+	&& RANDO_NUM_ROWS == 9

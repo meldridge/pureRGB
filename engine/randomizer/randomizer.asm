@@ -205,8 +205,6 @@ RandoShowSeed::
 	call UpdateSprites ; with the menu up, this hides them
 	ld a, RANDO_CONFIRM_ROW
 	ld [wCurrentMenuItem], a
-	ld a, [wRandoFlags]
-	ld d, a
 	call RandoDrawArrows
 	hlcoord 1, RANDO_CONFIRM_ARROW_Y
 	ld de, .seedLabel
