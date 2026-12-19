@@ -72,24 +72,14 @@ def _enter_seed(emu: Emulator, seed: str) -> None:
 
 
 def _drive_oak_intro(emu: Emulator) -> None:
-    """Get past Oak's speech, picking preset RED and BLUE names."""
-    picked_player = False
-    picked_rival = False
+    """Get past Oak's speech, picking the version's first preset player and rival names."""
     for _ in range(400):
         if emu.in_game():
             return
-        txt = emu.screen_text()
-        if not picked_player and "NEW NAME" in txt and "RED" in txt:
-            # Row 0 is NEW NAME; row 1 is RED.
+        if "NEW NAME" in emu.screen_text():
+            # Row 0 is NEW NAME; row 1 is the first preset name.
             emu.press(Button.DOWN, hold=4, gap=8)
-            emu.press(Button.A, hold=6, gap=16)
-            picked_player = True
-            continue
-        if picked_player and not picked_rival and "NEW NAME" in txt and "BLUE" in txt:
-            # Row 0 is NEW NAME; row 1 is BLUE.
-            emu.press(Button.DOWN, hold=4, gap=8)
-            emu.press(Button.A, hold=6, gap=16)
-            picked_rival = True
+            emu.press(Button.A, hold=6, gap=20)
             continue
         emu.press(Button.A, hold=4, gap=8)
         if emu.in_game():

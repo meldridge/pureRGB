@@ -52,3 +52,25 @@ jobs:
       - name: Test
         run: |
           python3 tools/test_randomizer.py poke${{ matrix.game }}.gbc
+
+      - name: Cache binjgb
+        uses: actions/cache@v4
+        with:
+          path: tools/romtest/binjgb
+          key: binjgb-${{ hashFiles('tools/romtest/build.sh') }}
+
+      - name: Build emulator harness
+        run: |
+          tools/romtest/build.sh
+
+      - name: Emulator tests
+        run: |
+          python3 tools/test_emulator.py poke${{ matrix.game }}.gbc --artifacts-dir emutest-artifacts-${{ matrix.game }}
+
+      - name: Upload emulator failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emutest-artifacts-${{ matrix.game }}
+          path: emutest-artifacts-${{ matrix.game }}
+          if-no-files-found: ignore

@@ -145,6 +145,13 @@ class StaleMapHeaderError(EmuError):
 
 
 _LIB_CACHE: ctypes.CDLL | None = None
+_FAILURE_ARTIFACT_TARGET: tuple[Path, str] | None = None
+
+
+def set_failure_artifact_target(out_dir: Path | str | None, stem: str = "") -> None:
+    """When set, Emulator.__exit__ dumps PNG + state/trace on any unhandled exception."""
+    global _FAILURE_ARTIFACT_TARGET
+    _FAILURE_ARTIFACT_TARGET = (Path(out_dir), stem) if out_dir is not None else None
 
 
 def _default_lib_path() -> Path:
@@ -330,6 +337,12 @@ class Emulator:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:
+        if exc_type is not None and _FAILURE_ARTIFACT_TARGET is not None and self._ctx is not None:
+            out_dir, stem = _FAILURE_ARTIFACT_TARGET
+            try:
+                self.dump_diagnostics(out_dir, stem)
+            except Exception:
+                pass
         self.close()
 
     def __del__(self) -> None:
@@ -551,6 +564,50 @@ class Emulator:
 
     def player_pos(self) -> tuple[int, int]:
         return (self.read_u8("wYCoord"), self.read_u8("wXCoord"))
+
+    def _expected_map_header(self, map_id: int) -> tuple[int, int, int]:
+        ptr_bank, ptr_addr = self.syms.loc("MapHeaderPointers")
+        banks_bank, banks_addr = self.syms.loc("MapHeaderBanks")
+        header_bank = rom_read_u8(self.rom_bytes, banks_bank, banks_addr + map_id)
+        header_addr = rom_read_u16(self.rom_bytes, ptr_bank, ptr_addr + map_id * 2)
+        return (
+            rom_read_u16(self.rom_bytes, header_bank, header_addr + 3),
+            rom_read_u16(self.rom_bytes, header_bank, header_addr + 5),
+            rom_read_u16(self.rom_bytes, header_bank, header_addr + 7),
+        )
+
+    def warp_to(self, map_id: int, warp_id: int = 0, *, max_frames: int = 400) -> None:
+        """Trigger an engine-native warp (WarpFound2 -> LoadMapData -> EnterMap)."""
+        target = map_id & 0xFF
+        want_data, want_text, want_script = self._expected_map_header(target)
+        self.write_u8("hWarpDestinationMap", target)
+        self.write_u8("wDestinationWarpID", warp_id & 0xFF)
+        flags = self.read_u8("wStatusFlags3")
+        self.write_u8("wStatusFlags3", flags | (1 << 3))  # BIT_WARP_FROM_CUR_SCRIPT
+        self.wait_until(
+            lambda e: e.cur_map() == target
+            and not (e.read_u8("wStatusFlags3") & (1 << 3))
+            and e.read_u16("wCurMapDataPtr") == want_data
+            and e.read_u16("wCurMapTextPtr") == want_text
+            and e.read_u16("wCurMapScriptPtr") == want_script,
+            max_frames=max_frames,
+            poll=4,
+            desc=f"warp to map 0x{target:02X} warp {warp_id}",
+        )
+        self.tick(45)
+        self.check_map_header()
+
+    def get_event(self, event_id: int) -> bool:
+        base = self.syms.addr("wEventFlags")
+        byte = self.read_u8(base + (event_id >> 3))
+        return bool(byte & (1 << (event_id & 7)))
+
+    def set_event(self, event_id: int, value: bool = True) -> None:
+        base = self.syms.addr("wEventFlags")
+        addr = base + (event_id >> 3)
+        byte = self.read_u8(addr)
+        mask = 1 << (event_id & 7)
+        self.write_u8(addr, (byte | mask) if value else (byte & ~mask))
 
     def check_map_header(self) -> None:
         """Verify WRAM map header pointers match the loaded ROM's header for wCurMap."""
