@@ -3,6 +3,40 @@
 from .harness import *  # noqa: F401,F403
 
 
+def trade_owners(rom, syms):
+    """map -> the trade ids its scripts start, found by running each text_asm
+    text in any script that calls DoInGameTradeDialogue until it does, and
+    reading wWhichTrade there. What the code writes, not what it says."""
+    predef_id = (syms["DoInGameTradeDialoguePredef"][1] - syms["PredefPointers"][1]) // 3
+    owners = {}
+    for path in sorted((ROOT / "scripts").glob("*.asm")):
+        source = path.read_text()
+        if "predef DoInGameTradeDialogue" not in re.sub(r";.*", "", source):
+            continue
+        for label in re.findall(r"^(\w+):\s*\n\s*text_asm\b", source, re.M):
+            game = MenuCpu(rom, syms)
+            started = []
+
+            def predef(game=game, started=started):
+                if game.a == predef_id:
+                    started.append(game.ram[game.addr("wWhichTrade")])
+                    game.pc = 0xF000  # the run's return sentinel: stop here
+                else:
+                    game.skip()
+
+            game.hooks = {syms["PrintText"]: game.skip, syms["Predef"]: predef}
+            game.bank, pointer = syms[label]
+            game.ram[game.addr("hLoadedROMBank")] = game.bank
+            game.steps = 0
+            try:
+                game.run(pointer + 1, limit=100_000)  # past the text_asm byte
+            except RuntimeError:
+                pass  # a text that never trades, such as a poster
+            if started:
+                owners.setdefault(path.stem, []).extend(started)
+    return owners
+
+
 def trade_test(rom, syms, check):
     """Every in-game trade's reward follows the shuffle, as in R2, and never
     matches what it asks for."""
@@ -61,18 +95,14 @@ def trade_request_test(rom, syms, check):
         return [k for k, pool in enumerate(pools_in(image)) if sorted(pool) != pools[k]]
 
     rom_pools = pools_in(rom)
-    # which map's script starts each trade, read from the scripts themselves
-    consts = re.findall(r"^\s*const (TRADE_FOR_\w+)",
-                        (ROOT / "constants/script_constants.asm").read_text(), re.M)
-    owners = {}
-    for path in (ROOT / "scripts").glob("*.asm"):
-        # trade 0 is loaded as "xor a ; TRADE_FOR_TERRY"
-        for name in re.findall(r"(?:ld a, |xor a ; )(TRADE_FOR_\w+)", path.read_text()):
-            owners.setdefault(consts.index(name), set()).add(path.stem)
+    owners = trade_owners(rom, syms)
+    expected = {}
+    for k, (trader, _) in enumerate(gen.TRADE_REQUEST_SOURCES):
+        expected.setdefault(trader, []).append(k)
     check("trade requests: each pool is listed for the trader whose script starts that trade",
-          len(pools) == len(trades) == len(consts) and
-          all(owners.get(k) == {trader} for k, (trader, _) in enumerate(gen.TRADE_REQUEST_SOURCES)),
-          f"{owners}")
+          len(pools) == len(trades) and
+          {m: sorted(ids) for m, ids in owners.items()} == expected,
+          f"scripts start {owners}, pools listed for {expected}")
     check("trade requests: each trade's pool in the ROM is the one generated for it",
           not misplaced(rom), f"trades {misplaced(rom)}")
     # and that check notices two distinct pools swapped
