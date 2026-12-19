@@ -796,6 +796,11 @@ void emu_rt_set_regs(EmuRt* rt, const EmuRtRegs* in) {
   rt->steps = in->steps;
 }
 
+static inline void rt_sync_quiet_apu(Emulator* e) {
+  APU.sync_ticks = TICKS;
+  e->audio_buffer.position = e->audio_buffer.data;
+}
+
 uint8_t emu_rt_read_ram_u8(EmuRt* rt, uint16_t addr) {
   if (!rt) return 0;
   Emulator* e = &rt->emu;
@@ -803,6 +808,7 @@ uint8_t emu_rt_read_ram_u8(EmuRt* rt, uint16_t addr) {
   if (addr >= 0xA000 && addr < 0xC000) return e->state.ext_ram.data[addr - 0xA000];
   if (addr >= 0x8000 && addr < 0xA000) return e->state.vram.data[addr - 0x8000];
   if (addr >= 0xFF80 && addr <= 0xFFFE) return e->state.hram[addr - 0xFF80];
+  rt_sync_quiet_apu(e);
   return read_u8_raw(e, addr);
 }
 
@@ -818,6 +824,7 @@ void emu_rt_write_ram_u8(EmuRt* rt, uint16_t addr, uint8_t val) {
   } else if (addr >= 0xFF80 && addr <= 0xFFFE) {
     e->state.hram[addr - 0xFF80] = val;
   } else if (addr >= 0x8000) {
+    rt_sync_quiet_apu(e);
     write_u8_raw(e, addr, val);
   }
 }
@@ -902,7 +909,7 @@ int emu_rt_step_one(EmuRt* rt) {
     MMAP_STATE.ext_ram_base = 0;
   }
   e->state.event = 0;
-  e->audio_buffer.position = e->audio_buffer.data;
+  rt_sync_quiet_apu(e);
   execute_instruction(e);
   INTR.ime = FALSE;
   INTR.ie = 0;
@@ -935,7 +942,7 @@ int emu_rt_run(EmuRt* rt, uint16_t sentinel, uint64_t limit,
       MMAP_STATE.ext_ram_base = 0;
     }
     e->state.event = 0;
-    e->audio_buffer.position = e->audio_buffer.data;
+    rt_sync_quiet_apu(e);
     execute_instruction(e);
     INTR.ime = FALSE;
     INTR.ie = 0;
