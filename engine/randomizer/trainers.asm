@@ -134,15 +134,17 @@ RandoSelectRoster:
 	call EnsureSpeciesMap ; before seeding: a rebuild would draw over the stream
 	ld a, RANDO_STREAM_ROSTERS
 	call RandoSeedStream
+	; xorshift is linear, so an id mixed into the state only shifts every
+	; fight's draw by a constant: one seed's teams would predict the rest.
+	; Each encounter draws from its own place in the stream instead, 8 + 3 x
+	; id draws in (distinct for every id, as 3 has an inverse mod 256)
 	pop af
 	push af
-	ld hl, sRandoRngState
-	xor [hl]
-	ld [hl], a
-	call RandoStateNonzero
-	; two draws, as the trades take, leave seeds a letter apart on the same
-	; option at every fight; eight spread them
-	ld b, 8
+	ld b, a
+	add a
+	add b
+	add 8
+	ld b, a
 .mix
 	push bc
 	call RandoRand

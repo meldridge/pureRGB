@@ -101,10 +101,10 @@ def r4_outputs(rom, syms, seed):
 # What R4 generates for these seeds, as r4_outputs gives it (themed teams
 # with STARTERS, without). The same for Red, Blue and Green.
 R4_OUTPUT_DIGESTS = {
-    "A": ("4eebe96553e9404c", "1206a676218b69ee"),
-    "AAAA": ("9affd8eb7eb20589", "e1f4ba3f8e4408f4"),
-    "GREEN": ("04cb2147cfaae2d6", "cbc1dbcf1d47e894"),
-    "SAVEDKEY": ("d9fe56dddd279a99", "05f29e2bb7f06c6f"),
+    "A": ("d32caf296877c850", "9ba94ecbae24da59"),
+    "AAAA": ("9e723bc2a2414b48", "b5288e80fa74cccc"),
+    "GREEN": ("cbd73c1b787e7255", "1627abc85d6e4777"),
+    "SAVEDKEY": ("9135c0e5ed8f8222", "a7e4aaf918f8b28f"),
 }
 
 

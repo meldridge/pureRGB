@@ -34,7 +34,9 @@ THEMED_GAMES = ([(s, "on") for s in VARIETY_SEEDS]
                 + [(s, "no STARTERS") for s in VARIETY_SEEDS[:3]])
 # with the variety seeds, these field every option of every themed fight
 # (TRAINERS and STARTERS on); found with --option-seeds
-OPTION_SEEDS = ("OPT1", "OPT2", "OPT3", "OPT7", "OPT12")
+# more seeds for joint_variety_test
+JOINT_SEEDS = tuple(f"J{n}" for n in range(1, 20))
+OPTION_SEEDS = ("OPT2", "OPT3", "OPT4", "OPT8", "OPT11")
 
 # The eight badge Gyms: map, leader number, default type, leader party, others.
 GYMS = [
@@ -628,6 +630,33 @@ def themed_test(r, check):
           f"{problems['variety']}")
 
 
+def joint_variety_test(r, check):
+    """Teams vary together, not just fight by fight: over these seeds no
+    fight's team decides another's. (A selector that shifts every fight's
+    draw by a constant passes the per-fight checks, but then Brock's lead
+    fixes every later four-option fight.) The Champion and Oak are left
+    out: their starter slots vary on their own, and each shares one pick
+    across its three parties. With independent picks and about eight
+    seeds behind each team, a fight looking decided by chance is
+    vanishingly unlikely."""
+    seeds = VARIETY_SEEDS + OPTION_SEEDS + JOINT_SEEDS
+    fights = [f for f in targets() if f["class"] not in ("RIVAL3", "PROF_OAK")]
+    picks = {key(f): [tuple(sp for sp, _, _, _ in r.mons(r.themed(f, s))) for s in seeds]
+             for f in fights}
+    varied = [k for k, p in picks.items() if len(set(p)) > 1]
+    decided = []
+    for a in varied:
+        for b in varied:
+            if a != b:
+                follows = {}
+                for x, y in zip(picks[a], picks[b]):
+                    follows.setdefault(x, set()).add(y)
+                if all(len(ys) == 1 for ys in follows.values()):
+                    decided.append(f"{a} decides {b}")
+    check(f"rosters: over {len(seeds)} seeds, no themed fight's team decides another's",
+          not decided, f"{len(decided)} pairs: " + "; ".join(decided[:4]))
+
+
 def starter_slot_test(r, check):
     """In the themed Champion and Oak fights, the starter slot is the
     seed's starter for the right ball, at the stage the party has there,
@@ -915,6 +944,7 @@ def run(ctx, check):
     determinism_test(r, fixture, check)
     prototype_test(r, check)
     themed_test(r, check)
+    joint_variety_test(r, check)
     starter_slot_test(r, check)
     options_test(r, check)
     authored_moves_test(r, check)
