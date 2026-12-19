@@ -23,7 +23,10 @@ PLAYING
              teams are all of its type, the ELITE FOUR's mostly of
              theirs. Leaders keep their signature moves. The CHAMP
              ARENA, training sessions and the METRONOME gambler on
-             ROUTE 12 keep their teams.
+             ROUTE 12 keep their teams. Teams are built on Pure RGB's
+             usual types: a Pokemon whose types you change in game
+             battles with its new ones, but the team you face stays
+             the same.
    STARTERS  the three starters. Your rival's starter follows yours in
              every battle, the CHAMPION's included, and PROF.OAK has the
              one neither of you took.
@@ -50,7 +53,9 @@ The Mew glitch depends on the seed, as the trainers it relies on may change.
 
 Saves from 2.7.8-R3, R2 and R1 continue on this version, and keep the
 same Pokemon, TMs, items and shops. With TRAINERS on, the battles above
-that haven't been fought yet use their new teams. R2 and R1 saves
+use their new teams the next time you face them, including a retry
+after a loss; battles you've won stay won. To replay one with its old
+team, keep the old version and a backup save. R2 and R1 saves
 continue with SHOPS off. With TRADES on, R1 and R2 trades not yet made
 ask for a new Pokemon; finished ones stay finished. Saves from this
 version can go back to R3, with R3's teams. Saves with SHOPS on can't
