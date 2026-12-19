@@ -267,16 +267,8 @@ def leak_test(r, fixture, check):
               digest(data) == parties[key(then)]["on"], r.describe(data))
 
 
-# R4 expectations R3 doesn't meet yet: TODO until they pass.
-PENDING = {
-    "R4 Pewter: JR_TRAINER_M 1 fields only Rock types",
-    "R4 Pewter: BROCK 1 varies between seeds",
-    "R4 Lance: no species twice",  # R3 fields two Dragonite
-    "R4 Lance: varies between seeds",
-    # R3's seed AAAA, STARTERS on: the Squirtle line becomes Rhydon beside his own
-    "R4 Champion: no species twice, whatever his starter becomes",
-    "R4 Champion: slots 2-5 vary between seeds, for each of his three parties",
-}
+# R4 expectations the ROM doesn't meet yet: TODO until they pass.
+PENDING = set()
 
 
 def prototype_test(r, check):
@@ -330,6 +322,32 @@ def prototype_test(r, check):
         expect(f"R4 Pewter: {cls} {party} fields only Rock types",
                all(typed(sp, "ROCK") for _, _, mons in games(k) for sp, _, _, _ in mons))
         expect(f"R4 Pewter: {cls} {party} varies between seeds", varies(k))
+
+    move = {name: int(n, 16) for name, n in re.findall(
+        r"^\s*const (\w+)\s*;\s*([0-9a-fA-F]+)",
+        (ROOT / "constants/move_constants.asm").read_text(), re.M)}
+    expect("R4 Pewter: Brock's second slot still gets Bide",
+           all(move["BIDE"] in mons[1][3] for _, _, mons in games("PEWTER_GYM:BROCK:1")))
+
+    def moves_follow_species(k):
+        """In a custom moveset party, a slot keeping its species keeps its
+        custom moves; a slot that changed species never gets the old ones."""
+        ordinary = lineups[k]["ordinary"]
+        for _, _, mons in games(k):
+            for (sp, _, _, ms), (osp, _, _, oms) in zip(mons, ordinary):
+                if (sp == osp) != (ms == oms):
+                    return False
+        return True
+
+    for k in ["LANCES_ROOM:LANCE:1"] + [f"CHAMPIONS_ROOM:RIVAL3:{p}" for p in (1, 2, 3)]:
+        expect(f"R4 {k}: custom moves stay with the species they were written for",
+               moves_follow_species(k))
+    victreebel = [mons[i][3] for _, _, mons in games("LANCES_ROOM:LANCE:1")
+                  for i in range(len(mons)) if r.name.get(mons[i][0]) == "VICTREEBEL"]
+    expect("R4 Lance: Victreebel gets the moves its lineup authors",
+           victreebel and all(ms == tuple(move[m] for m in
+                                         ("RAZOR_LEAF", "DRAGON_RAGE", "SLEEP_POWDER", "SLAM"))
+                              for ms in victreebel), f"{len(victreebel)} seen")
 
     k = "LANCES_ROOM:LANCE:1"
     expect("R4 Lance: keeps his levels and slot four's palette", shape_kept(k))

@@ -957,9 +957,10 @@ def write_outputs(args, lines, pool, starter_sets):
         "",
     ])
     import rando_shops
-    # shop stock isn't cached, so it stays out of the fingerprint
+    from randogen import rosters
+    # shop stock and rosters aren't cached, so they stay out of the fingerprint
     outputs = {OUT: tables, OUT_CONSTANTS: constants, rando_shops.OUT: rando_shops.emit(),
-               OUT_TRADES: emit_trade_requests()}
+               OUT_TRADES: emit_trade_requests(), rosters.OUT: rosters.emit()}
     mismatch = False
     for path, generated in outputs.items():
         if args.check:

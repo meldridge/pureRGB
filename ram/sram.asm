@@ -42,9 +42,11 @@ sRandoWindows:: dw ; the Lo window table the current shuffle uses
 sRandoPI:: db
 sRandoPJ:: db
 sRandoPartyOrdinary:: db ; nonzero if the trainer party being read may change
-sRandoKeptSlot:: db ; the party slot whose starter changed species, or $FF
-sRandoKeptMoves:: ds NUM_MOVES ; its own moves and PP, kept through a custom moveset
-sRandoKeptPP:: ds NUM_MOVES
+sRandoKeptMask:: db ; bit n: party slot n changed species, so keeps the moves it got
+sRandoKeptMoves:: ds NUM_MOVES * PARTY_LENGTH ; those slots' moves and PP, kept through
+sRandoKeptPP:: ds NUM_MOVES * PARTY_LENGTH    ; a custom moveset
+sRandoRoster:: dw ; the themed lineup chosen for the party being read, or 0
+sRandoScratchEnd::
 
 ; still quite a bit of space left here, around 1000 bytes
 

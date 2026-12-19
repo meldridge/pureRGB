@@ -36,14 +36,17 @@ def report(rom_path):
     sym = rom_path.with_suffix(".sym")
     code_bank, _ = symbol(sym, "RandoEnabled")
     sram_bank, first = symbol(sym, "sRandoCacheKey")
-    _, last = symbol(sym, "sRandoKeptPP")  # the last scratch variable, 4 bytes
+    try:
+        _, end = symbol(sym, "sRandoScratchEnd")
+    except SystemExit:  # R3 builds: sRandoKeptPP, four bytes, came last
+        end = symbol(sym, "sRandoKeptPP")[1] + 4
     return {
         "ROM size": rom_path.stat().st_size,
         "ROM0 free": free_bytes(map_text, "ROM0 bank #0"),
         f"ROM bank ${code_bank:02X} free (randomizer code)":
             free_bytes(map_text, f"ROMX bank #{code_bank}"),
         f"SRAM bank {sram_bank} free": free_bytes(map_text, f"SRAM bank #{sram_bank}"),
-        "randomizer SRAM scratch": last + 4 - first,
+        "randomizer SRAM scratch": end - first,
     }
 
 

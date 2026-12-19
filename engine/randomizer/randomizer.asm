@@ -5,6 +5,7 @@
 
 INCLUDE "data/randomizer/species_pool.asm"
 INCLUDE "data/randomizer/trade_requests.asm"
+INCLUDE "data/randomizer/rosters.asm"
 
 ; nz if this save is a randomizer game. Does not require SRAM.
 RandoEnabled::
