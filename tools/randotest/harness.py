@@ -6,6 +6,7 @@ restatement of the algorithm -- register handling bugs in the shuffle show up.
 """
 
 import hashlib
+import os
 import re
 import sys
 from pathlib import Path
@@ -407,6 +408,32 @@ class BankedCpu(Cpu):
         self.run(entry)
 
 
+PythonCpu = Cpu
+PythonBankedCpu = BankedCpu
+CPU_BACKEND = "python"
+
+
+def set_cpu_backend(name):
+    """Switch Cpu / BankedCpu / MenuCpu between 'python' and 'binjgb'."""
+    global Cpu, BankedCpu, CPU_BACKEND
+    if name == "binjgb":
+        from randotest.binjgb_cpu import BinjgbBankedCpu, BinjgbCpu
+        Cpu = BinjgbCpu
+        BankedCpu = BinjgbBankedCpu
+    elif name == "python":
+        Cpu = PythonCpu
+        BankedCpu = PythonBankedCpu
+    else:
+        raise ValueError(f"unknown CPU backend: {name!r}")
+    CPU_BACKEND = name
+    if "MenuCpu" in globals():
+        MenuCpu.__bases__ = (BankedCpu,)
+
+
+if os.environ.get("RANDOTEST_CPU") == "binjgb":
+    set_cpu_backend("binjgb")
+
+
 def load_symbols(path):
     syms = {}
     for line in Path(path).read_text().splitlines():
@@ -607,6 +634,16 @@ def run_trade(rom, syms, template, which, give, get, flags=None, start=None):
     cpu.ram[syms["wWhichTrade"][1]] = which
     if start is None:
         cpu.run(syms["RandoRemapTrade"][1])
+    elif hasattr(cpu, "run_until"):
+        rbank, rrange = syms["RandoRandRange"]
+        cpu.pc = syms["RandoRemapTrade"][1]
+        cpu.push(0xF000)
+        while True:
+            reason, _ = cpu.run_until(0xF000, 5_000_000, [(rbank, rrange)])
+            if reason == 0:
+                break
+            cpu.a = start
+            cpu.pc = cpu.pop()
     else:
         rbank, rrange = syms["RandoRandRange"]
         cpu.pc = syms["RandoRemapTrade"][1]
@@ -749,12 +786,20 @@ def open_shop(rom, syms, template, label, seeded=True, flags=ALL_FLAGS, flags2=S
     cpu.set_hl(addr)
     cpu.pc = hook
     cpu.push(0xF000)
-    for _ in range(3_000_000):
-        if cpu.pc == back:
-            break
-        cpu.step()
+    if hasattr(cpu, "run_until"):
+        try:
+            reason, _ = cpu.run_until(0xF000, 3_000_000, [(0xFFFF, back)])
+        except RuntimeError:
+            raise AssertionError(f"{label}: the mart hook did not return")
+        if reason != 1:
+            raise AssertionError(f"{label}: the mart hook did not return")
     else:
-        raise AssertionError(f"{label}: the mart hook did not return")
+        for _ in range(3_000_000):
+            if cpu.pc == back:
+                break
+            cpu.step()
+        else:
+            raise AssertionError(f"{label}: the mart hook did not return")
     items = syms["wItemList"][1]
     count = cpu.ram[items]
     return (list(cpu.ram[items + 1:items + 2 + count]),
@@ -787,6 +832,28 @@ class MenuCpu(BankedCpu):
             hook()
         else:
             super().step()
+
+    def run(self, entry, limit=5_000_000):
+        if not hasattr(self, "run_until"):
+            super().run(entry, limit=limit)
+            return
+        SENTINEL = 0xF000
+        self.pc = entry & 0xFFFF
+        self.push(SENTINEL)
+        while True:
+            if not self.hooks:
+                self.run_until(SENTINEL, limit)
+                return
+            items = list(self.hooks.items())
+            bps = [(bank if addr >= 0x4000 else 0, addr) for (bank, addr), _ in items]
+            reason, idx = self.run_until(SENTINEL, limit, bps)
+            if reason == 0:
+                return
+            # Hook replaces the instruction at (bank, pc), matching Python's MenuCpu.step()
+            items[idx][1]()
+            self.steps += 1
+            if self.steps > limit:
+                raise RuntimeError("execution did not terminate")
 
     def skip(self):
         self.pc = self.pop()

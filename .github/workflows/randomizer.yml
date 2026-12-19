@@ -49,10 +49,6 @@ jobs:
         run: |
           make -j$(nproc) poke${{ matrix.game }}.gbc
 
-      - name: Test
-        run: |
-          python3 tools/test_randomizer.py poke${{ matrix.game }}.gbc
-
       - name: Cache binjgb
         uses: actions/cache@v4
         with:
@@ -62,6 +58,10 @@ jobs:
       - name: Build emulator harness
         run: |
           tools/romtest/build.sh
+
+      - name: Test
+        run: |
+          python3 tools/test_randomizer.py poke${{ matrix.game }}.gbc --cpu binjgb
 
       - name: Emulator tests
         run: |

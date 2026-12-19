@@ -11,7 +11,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "emulator-debug.h"
+/* Include emulator-debug.c directly (which itself includes emulator.c) so the
+ * routine-runner ABI can set registers, run tight instruction loops with banked
+ * breakpoints, and clone quiet state without patching binjgb. */
+#include "emulator-debug.c"
 
 #define EMU_OK 0
 #define EMU_INVALID_OPCODE 1
@@ -614,4 +617,335 @@ int emu_dump_trace(EmuCtx* ctx, const char* out_path) {
   int err = ferror(f);
   fclose(f);
   return err ? -1 : 0;
+}
+
+/* =========================================================================
+ * Routine-runner ABI (for tools/randotest/harness.py --cpu binjgb)
+ * ========================================================================= */
+
+#define EMU_RT_SENTINEL   0
+#define EMU_RT_BREAKPOINT 1
+#define EMU_RT_LIMIT      2
+#define EMU_RT_INVALID_OP 3
+
+typedef struct EmuRtRegs {
+  uint8_t a, f, b, c, d, e, h, l;
+  uint16_t sp, pc;
+  uint16_t rom_bank;
+  uint8_t sram_bank;
+  uint8_t sram_enabled;
+  uint64_t steps;
+} EmuRtRegs;
+
+typedef struct EmuRtBreak {
+  uint16_t bank; /* 0 for < $4000, ROM bank for >= $4000, or 0xFFFF for any bank */
+  uint16_t addr;
+} EmuRtBreak;
+
+typedef struct EmuRtRom {
+  Emulator tpl;
+} EmuRtRom;
+
+typedef struct EmuRt {
+  Emulator emu;
+  EmuRtRom* rom;
+  uint64_t steps;
+  int flat_sram;
+} EmuRt;
+
+static void silence_binjgb_logs(void) {
+  for (int i = 0; i < NUM_LOG_SYSTEMS; i++) {
+    emulator_set_log_level((LogSystem)i, LOG_LEVEL_QUIET);
+  }
+  emulator_set_rom_usage_enabled(FALSE);
+}
+
+EmuRtRom* emu_rt_rom_new(const uint8_t* rom_data, size_t rom_len) {
+  if (!rom_data || rom_len < MINIMUM_ROM_SIZE) return NULL;
+  silence_binjgb_logs();
+
+  EmuRtRom* r = (EmuRtRom*)calloc(1, sizeof(EmuRtRom));
+  if (!r) return NULL;
+
+  FileData fd;
+  fd.size = rom_len;
+  fd.data = (u8*)xmalloc(rom_len);
+  memcpy(fd.data, rom_data, rom_len);
+
+  Emulator* e = &r->tpl;
+  if (!SUCCESS(set_rom_file_data(e, &fd)) || !SUCCESS(get_cart_infos(e))) {
+    file_data_delete(&e->file_data);
+    free(r);
+    return NULL;
+  }
+
+  /* Quiet DMG-style machine matching tools/randotest/harness.py:
+   * flat WRAM/VRAM, all RAM zeroed, interrupts and LCD/APU disabled. */
+  MMAP_STATE.rom_base[0] = 0;
+  MMAP_STATE.rom_base[1] = 1 << ROM_BANK_SHIFT;
+  MMAP_STATE.ext_ram_base = 0;
+  MMAP_STATE.ext_ram_enabled = FALSE;
+  IS_CGB = FALSE;
+  IS_SGB = FALSE;
+  WRAM.offset = 0x1000;
+  VRAM.offset = 0;
+  memset(&REG, 0, sizeof(REG));
+  REG.SP = 0xDFFF;
+  INTR.ime = FALSE;
+  INTR.ie = 0;
+  INTR.new_if = 0;
+  PPU.lcdc.display = FALSE;
+  PPU.next_intr_ticks = INVALID_TICKS;
+  TIMER.next_intr_ticks = INVALID_TICKS;
+  SERIAL.next_intr_ticks = INVALID_TICKS;
+  e->state.next_intr_ticks = INVALID_TICKS;
+  e->state.cpu_tick = CPU_TICK;
+  HDMA.blocks = 0xFF;
+  memset(e->state.wram.data, 0, WORK_RAM_SIZE);
+  memset(e->state.vram.data, 0, VIDEO_RAM_SIZE);
+  memset(e->state.ext_ram.data, 0, EXT_RAM_MAX_SIZE);
+  memset(e->state.hram, 0, HIGH_RAM_SIZE);
+  return r;
+}
+
+void emu_rt_rom_free(EmuRtRom* r) {
+  if (!r) return;
+  file_data_delete(&r->tpl.file_data);
+  free(r);
+}
+
+EmuRt* emu_rt_new(EmuRtRom* rom, uint16_t bank, int flat_sram) {
+  if (!rom) return NULL;
+  EmuRt* rt = (EmuRt*)calloc(1, sizeof(EmuRt));
+  if (!rt) return NULL;
+
+  memcpy(&rt->emu, &rom->tpl, sizeof(Emulator));
+  rt->rom = rom;
+  rt->flat_sram = flat_sram ? 1 : 0;
+  rt->steps = 0;
+
+  Emulator* e = &rt->emu;
+  e->cart_info = &e->cart_infos[e->state.cart_info_index];
+  e->audio_buffer.data = NULL;
+  if (!SUCCESS(init_audio_buffer(e, 44100, 64))) {
+    free(rt);
+    return NULL;
+  }
+
+  set_rom_bank(e, 1, bank ? bank : 1);
+  if (rt->flat_sram) {
+    MMAP_STATE.ext_ram_enabled = TRUE;
+    MMAP_STATE.ext_ram_base = 0;
+  } else {
+    MMAP_STATE.ext_ram_enabled = FALSE;
+    MMAP_STATE.ext_ram_base = 0;
+  }
+  return rt;
+}
+
+void emu_rt_free(EmuRt* rt) {
+  if (!rt) return;
+  xfree(rt->emu.audio_buffer.data);
+  free(rt);
+}
+
+void emu_rt_get_regs(EmuRt* rt, EmuRtRegs* out) {
+  if (!rt || !out) return;
+  Emulator* e = &rt->emu;
+  out->a = REG.A;
+  out->f = (uint8_t)((REG.F.Z ? 0x80 : 0) | (REG.F.N ? 0x40 : 0) |
+                     (REG.F.H ? 0x20 : 0) | (REG.F.C ? 0x10 : 0));
+  out->b = REG.B;
+  out->c = REG.C;
+  out->d = REG.D;
+  out->e = REG.E;
+  out->h = REG.H;
+  out->l = REG.L;
+  out->sp = REG.SP;
+  out->pc = REG.PC;
+  out->rom_bank = (uint16_t)(MMAP_STATE.rom_base[1] >> ROM_BANK_SHIFT);
+  out->sram_bank = (uint8_t)(MMAP_STATE.ext_ram_base >> EXT_RAM_BANK_SHIFT);
+  out->sram_enabled = MMAP_STATE.ext_ram_enabled ? 1 : 0;
+  out->steps = rt->steps;
+}
+
+void emu_rt_set_regs(EmuRt* rt, const EmuRtRegs* in) {
+  if (!rt || !in) return;
+  Emulator* e = &rt->emu;
+  REG.A = in->a;
+  REG.F.Z = (in->f & 0x80) ? TRUE : FALSE;
+  REG.F.N = (in->f & 0x40) ? TRUE : FALSE;
+  REG.F.H = (in->f & 0x20) ? TRUE : FALSE;
+  REG.F.C = (in->f & 0x10) ? TRUE : FALSE;
+  REG.B = in->b;
+  REG.C = in->c;
+  REG.D = in->d;
+  REG.E = in->e;
+  REG.H = in->h;
+  REG.L = in->l;
+  REG.SP = in->sp;
+  REG.PC = in->pc;
+  set_rom_bank(e, 1, in->rom_bank ? in->rom_bank : 1);
+  if (rt->flat_sram) {
+    MMAP_STATE.ext_ram_enabled = TRUE;
+    MMAP_STATE.ext_ram_base = 0;
+  } else {
+    set_ext_ram_bank(e, in->sram_bank);
+    MMAP_STATE.ext_ram_enabled = in->sram_enabled ? TRUE : FALSE;
+  }
+  rt->steps = in->steps;
+}
+
+uint8_t emu_rt_read_ram_u8(EmuRt* rt, uint16_t addr) {
+  if (!rt) return 0;
+  Emulator* e = &rt->emu;
+  if (addr >= 0xC000 && addr < 0xE000) return e->state.wram.data[addr - 0xC000];
+  if (addr >= 0xA000 && addr < 0xC000) return e->state.ext_ram.data[addr - 0xA000];
+  if (addr >= 0x8000 && addr < 0xA000) return e->state.vram.data[addr - 0x8000];
+  if (addr >= 0xFF80 && addr <= 0xFFFE) return e->state.hram[addr - 0xFF80];
+  return read_u8_raw(e, addr);
+}
+
+void emu_rt_write_ram_u8(EmuRt* rt, uint16_t addr, uint8_t val) {
+  if (!rt) return;
+  Emulator* e = &rt->emu;
+  if (addr >= 0xC000 && addr < 0xE000) {
+    e->state.wram.data[addr - 0xC000] = val;
+  } else if (addr >= 0xA000 && addr < 0xC000) {
+    e->state.ext_ram.data[addr - 0xA000] = val;
+  } else if (addr >= 0x8000 && addr < 0xA000) {
+    e->state.vram.data[addr - 0x8000] = val;
+  } else if (addr >= 0xFF80 && addr <= 0xFFFE) {
+    e->state.hram[addr - 0xFF80] = val;
+  } else if (addr >= 0x8000) {
+    write_u8_raw(e, addr, val);
+  }
+}
+
+void emu_rt_read_ram(EmuRt* rt, uint16_t addr, uint8_t* out, size_t len) {
+  if (!rt || !out) return;
+  for (size_t i = 0; i < len; i++) {
+    out[i] = emu_rt_read_ram_u8(rt, (uint16_t)(addr + i));
+  }
+}
+
+void emu_rt_write_ram(EmuRt* rt, uint16_t addr, const uint8_t* data, size_t len) {
+  if (!rt || !data) return;
+  for (size_t i = 0; i < len; i++) {
+    emu_rt_write_ram_u8(rt, (uint16_t)(addr + i), data[i]);
+  }
+}
+
+void emu_rt_copy_ram(EmuRt* dst, EmuRt* src) {
+  if (!dst || !src) return;
+  memcpy(dst->emu.state.vram.data, src->emu.state.vram.data, VIDEO_RAM_SIZE);
+  memcpy(dst->emu.state.wram.data, src->emu.state.wram.data, 0x2000);
+  memcpy(dst->emu.state.hram, src->emu.state.hram, HIGH_RAM_SIZE);
+  if (dst->flat_sram) {
+    memcpy(dst->emu.state.ext_ram.data, src->emu.state.ext_ram.data, 0x2000);
+  }
+}
+
+int emu_rt_find_ram_byte(EmuRt* rt, uint32_t start, uint32_t end, uint8_t needle) {
+  if (!rt) return -1;
+  if (end > 0x10000u) end = 0x10000u;
+  for (uint32_t a = start; a < end; a++) {
+    if (emu_rt_read_ram_u8(rt, (uint16_t)a) == needle) return (int)a;
+  }
+  return -1;
+}
+
+uint8_t emu_rt_read_sram_u8(EmuRt* rt, uint32_t offset) {
+  if (!rt || offset >= EXT_RAM_MAX_SIZE) return 0xFF;
+  return rt->emu.state.ext_ram.data[offset];
+}
+
+void emu_rt_write_sram_u8(EmuRt* rt, uint32_t offset, uint8_t val) {
+  if (!rt || offset >= EXT_RAM_MAX_SIZE) return;
+  rt->emu.state.ext_ram.data[offset] = val;
+}
+
+void emu_rt_read_sram(EmuRt* rt, uint32_t offset, uint8_t* out, size_t len) {
+  if (!rt || !out || offset >= EXT_RAM_MAX_SIZE) return;
+  if (offset + len > EXT_RAM_MAX_SIZE) len = EXT_RAM_MAX_SIZE - offset;
+  memcpy(out, rt->emu.state.ext_ram.data + offset, len);
+}
+
+void emu_rt_write_sram(EmuRt* rt, uint32_t offset, const uint8_t* data, size_t len) {
+  if (!rt || !data || offset >= EXT_RAM_MAX_SIZE) return;
+  if (offset + len > EXT_RAM_MAX_SIZE) len = EXT_RAM_MAX_SIZE - offset;
+  memcpy(rt->emu.state.ext_ram.data + offset, data, len);
+}
+
+size_t emu_rt_state_size(void) {
+  return sizeof(EmulatorState);
+}
+
+int emu_rt_save_state(EmuRt* rt, uint8_t* out, size_t len) {
+  if (!rt || !out || len < sizeof(EmulatorState)) return -1;
+  memcpy(out, &rt->emu.state, sizeof(EmulatorState));
+  return 0;
+}
+
+int emu_rt_load_state(EmuRt* rt, const uint8_t* in, size_t len) {
+  if (!rt || !in || len < sizeof(EmulatorState)) return -1;
+  memcpy(&rt->emu.state, in, sizeof(EmulatorState));
+  rt->emu.cart_info = &rt->emu.cart_infos[rt->emu.state.cart_info_index];
+  return 0;
+}
+
+int emu_rt_step_one(EmuRt* rt) {
+  if (!rt) return -1;
+  Emulator* e = &rt->emu;
+  if (rt->flat_sram) {
+    MMAP_STATE.ext_ram_enabled = TRUE;
+    MMAP_STATE.ext_ram_base = 0;
+  }
+  e->state.event = 0;
+  e->audio_buffer.position = e->audio_buffer.data;
+  execute_instruction(e);
+  INTR.ime = FALSE;
+  INTR.ie = 0;
+  rt->steps++;
+  if (UNLIKELY(e->state.event & EMULATOR_EVENT_INVALID_OPCODE)) {
+    return EMU_RT_INVALID_OP;
+  }
+  return EMU_RT_SENTINEL;
+}
+
+int emu_rt_run(EmuRt* rt, uint16_t sentinel, uint64_t limit,
+               const EmuRtBreak* breaks, size_t n_breaks, int* out_break_idx) {
+  if (!rt) return -1;
+  Emulator* e = &rt->emu;
+  while (REG.PC != sentinel) {
+    if (n_breaks > 0) {
+      uint16_t pc = REG.PC;
+      uint16_t bank =
+          pc < 0x4000 ? 0 : (uint16_t)(MMAP_STATE.rom_base[1] >> ROM_BANK_SHIFT);
+      for (size_t i = 0; i < n_breaks; i++) {
+        if (breaks[i].addr == pc &&
+            (breaks[i].bank == 0xFFFF || breaks[i].bank == bank)) {
+          if (out_break_idx) *out_break_idx = (int)i;
+          return EMU_RT_BREAKPOINT;
+        }
+      }
+    }
+    if (rt->flat_sram) {
+      MMAP_STATE.ext_ram_enabled = TRUE;
+      MMAP_STATE.ext_ram_base = 0;
+    }
+    e->state.event = 0;
+    e->audio_buffer.position = e->audio_buffer.data;
+    execute_instruction(e);
+    INTR.ime = FALSE;
+    INTR.ie = 0;
+    rt->steps++;
+    if (UNLIKELY(e->state.event & EMULATOR_EVENT_INVALID_OPCODE)) {
+      return EMU_RT_INVALID_OP;
+    }
+    if (UNLIKELY(rt->steps > limit)) {
+      return EMU_RT_LIMIT;
+    }
+  }
+  return EMU_RT_SENTINEL;
 }

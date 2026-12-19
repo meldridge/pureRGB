@@ -34,10 +34,10 @@ case "$(uname -s)" in
 		;;
 esac
 
-# emulator-debug.c is emulator.c with the register and raw-read hooks compiled in.
+# libromtest.c includes emulator-debug.c directly so routine-runner functions can
+# access registers, banked breakpoints, and execute_instruction without patching binjgb.
 cc -O2 "$shared_flag" -fPIC -I"$src/src" -o "$out" \
 	"$here/libromtest.c" \
-	"$src/src/emulator-debug.c" \
 	"$src/src/common.c" \
 	"$src/src/memory.c" \
 	-lm

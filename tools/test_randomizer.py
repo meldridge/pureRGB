@@ -22,7 +22,7 @@ from types import SimpleNamespace
 
 from randotest import GROUPS
 from randotest.harness import *  # noqa: F401,F403  (the old single-file API)
-from randotest.harness import load_symbols
+from randotest.harness import load_symbols, set_cpu_backend
 
 
 def run_group(name, rom_path):
@@ -54,11 +54,19 @@ def main():
                         help="run only this group (repeatable); default all")
     parser.add_argument("-j", "--jobs", type=int,
                         help="groups to run at once; default one per CPU")
+    lib_ext = ".dylib" if sys.platform == "darwin" else ".so"
+    has_lib = (Path(__file__).resolve().parent / "romtest" / f"libromtest{lib_ext}").is_file()
+    default_cpu = os.environ.get("RANDOTEST_CPU") or ("binjgb" if has_lib else "python")
+    parser.add_argument("--cpu", choices=("python", "binjgb"),
+                        default=default_cpu,
+                        help="CPU backend for routine tests (default: binjgb if built, else python)")
     args = parser.parse_args()
+    os.environ["RANDOTEST_CPU"] = args.cpu
+    set_cpu_backend(args.cpu)
     groups = args.group or list(GROUPS)
     jobs = max(1, min(args.jobs or os.cpu_count() or 1, len(groups)))
 
-    print(f"rom: {args.rom.name}   groups: {', '.join(groups)}\n", flush=True)
+    print(f"rom: {args.rom.name}   cpu: {args.cpu}   groups: {', '.join(groups)}\n", flush=True)
     if jobs == 1:
         results = [run_group(name, args.rom) for name in groups]
     else:
