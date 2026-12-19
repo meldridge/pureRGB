@@ -430,7 +430,9 @@ def check(encounters=None, parties_text=None, objects=None):
         ids.add(enc["id"])
         if not 0 < len(enc["options"]) < 256:
             problems.append(f"{where}: {len(enc['options'])} options, not 1-255")
-        shapes = [repr(option(o)) for o in enc["options"]]
+        shapes = [(tuple(o["slots"]), sorted((s, tuple(mv)) for s, mv in o["moves"].items()))
+                  for o in map(option, enc["options"])]
+        shapes = [repr(s) for s in shapes]
         if len(set(shapes)) != len(shapes):
             problems.append(f"{where}: the same option twice")
         for m, cls, number, reviewed in enc["keys"]:
@@ -539,24 +541,38 @@ def check(encounters=None, parties_text=None, objects=None):
                         problems.append(f"{at}: {sp} ends with a gap or a move twice: {got}")
                     if not any(moves.get(x, (0,))[0] > 0 for x in got):
                         problems.append(f"{at}: {sp} has no damaging move: {got}")
-    # leader numbers match what the maps' scripts set: the last `ld a, N`
-    # within four lines before `ld [wGymLeaderNo], a` or the Elite Four's
-    # shared handler
+    # leader numbers match what the maps' scripts set, trainer by trainer: the
+    # last `ld a, N` within four lines before `ld [wGymLeaderNo], a` or the
+    # Elite Four's shared handler, in code that names the trainer's class
+    # (from the nearest label to three lines past the write)
+    def squash(text):
+        return text.replace("_", "").lower()
+
     for m in {k[0] for k in keys}:
         source = maps.get(m.replace("_", "").lower())
         lines = source[1].splitlines() if source else []
-        scripted = set()
+        scripted = {}  # number -> the code around its write
         for i, line in enumerate(lines):
             if not re.search(r"ld \[wGymLeaderNo\], a|EliteFourTalkToTrainer", line):
                 continue
             for back in reversed(lines[max(0, i - 4):i]):
                 if got := re.match(r"\s*ld a, (\$[0-9A-Fa-f]+|\d+)\s*(;.*)?$", back):
                     n = got.group(1)
-                    scripted.add(int(n[1:], 16) if n.startswith("$") else int(n))
+                    n = int(n[1:], 16) if n.startswith("$") else int(n)
+                    label = next((j for j in range(i, -1, -1) if re.match(r"[A-Za-z]\w*:", lines[j])
+                                  and not lines[j].startswith("EliteFourTalkToTrainer")), 0)
+                    scripted[n] = scripted.get(n, "") + squash("\n".join(lines[label:i + 4]))
                     break
-        declared = {enc["leader"] for enc in encounters
-                    if "leader" in enc and any(k[0] == m for k in enc["keys"])}
-        if declared != scripted:
+        declared = set()
+        for enc in encounters:
+            if "leader" not in enc:
+                continue
+            for _, cls, _, _ in (k for k in enc["keys"] if k[0] == m):
+                declared.add(enc["leader"])
+                if squash(cls) not in scripted.get(enc["leader"], ""):
+                    problems.append(f"{enc['name']} (id {enc['id']}) {m} {cls}: leader "
+                                    f"{enc['leader']}, which its script doesn't give {cls}")
+        if declared != set(scripted):
             problems.append(f"{m}: encounters give leader {sorted(declared)}, "
                             f"its script sets {sorted(scripted)}")
     # a Gym with any themed fight must theme all of them
