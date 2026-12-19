@@ -61,6 +61,80 @@ RandoKeepSlotMoves:
 	ld [hl], a
 	ret
 
+; ReadTrainer's special move for a Gym leader's or Elite Four member's ace:
+; d = the move, e = party slot x 4 + move index. Writes it there, as the
+; ordinary game does, unless a themed lineup changed the slot's species and
+; it already knows the move: then that copy and its PP trade places with the
+; move there, so the mon doesn't lose a move to a second copy.
+RandoGiveSpecialMove::
+	call RandoSramOn
+	ld a, e
+	and NUM_MOVES - 1
+	ld c, a
+	ld a, e
+	srl a
+	srl a
+	ld b, a ; b = the slot, c = the move index
+	push bc
+	ld hl, wEnemyMon1Moves
+	ld bc, PARTYMON_STRUCT_LENGTH
+	call AddNTimes
+	pop bc
+	ld a, [sRandoKeptMask]
+	inc b
+.bit
+	rrca
+	dec b
+	jr nz, .bit
+	jr nc, .write ; the party's own species
+	push hl
+	ld e, 0
+.find
+	ld a, [hli]
+	cp d
+	jr z, .found
+	inc e
+	ld a, e
+	cp NUM_MOVES
+	jr c, .find
+	pop hl
+.write
+	ld b, 0
+	add hl, bc
+	ld [hl], d
+	jp RandoSramOff
+.found
+	pop hl ; e = where it knows the move
+	call .swap
+	push de
+	ld de, wEnemyMon1PP - wEnemyMon1Moves
+	add hl, de
+	pop de
+	call .swap
+	jp RandoSramOff
+; swaps [hl + c] and [hl + e]; keeps bc, de and hl
+.swap
+	push bc
+	push de
+	push hl
+	ld b, 0
+	add hl, bc
+	push hl
+	pop bc ; bc = hl + c
+	pop hl
+	push hl
+	ld d, 0
+	add hl, de
+	ld a, [bc]
+	ld d, [hl]
+	ld [hl], a
+	ld a, d
+	ld [bc], a
+	pop hl
+	pop de
+	pop bc
+	ret
+
 ; ReadTrainer, once it has found the party, e = the party's first byte.
 ; Decides whether the TRAINERS switch may change this party's species. Only
 ; ordinary classes qualify: bosses keep the teams they were built with, as do

@@ -615,6 +615,11 @@ def themed_test(r, check):
                     slot = None
                 if slot is not None and mons[slot][3][index] != move[m]:
                     problems["moves"].append(f"{k} {seed}: slot {slot + 1} lacks {m}")
+            # a changed slot never knows a move twice (Blaine's own Arcanine does)
+            for i, (sp, _, _, mv) in enumerate(mons):
+                named = [x for x in mv if x]
+                if sp != ordinary[i][0] and len(set(named)) != len(named):
+                    problems["moves"].append(f"{k} {seed}: {names[i]} knows a move twice")
             seen.add(tuple(names))
         if len(enc["options"]) > 1 and len(seen) < 2:
             problems["variety"].append(k)
@@ -624,7 +629,8 @@ def themed_test(r, check):
           "; ".join(problems["shape"][:5]))
     check("rosters: no themed fight fields a species twice", not problems["twice"],
           "; ".join(problems["twice"][:5]))
-    check("rosters: leaders' and Agatha's special moves still land", not problems["moves"],
+    check("rosters: leaders' and Agatha's special moves still land, never as a second copy",
+          not problems["moves"],
           "; ".join(problems["moves"][:5]))
     check("rosters: every themed fight varies over the variety seeds", not problems["variety"],
           f"{problems['variety']}")
@@ -707,7 +713,7 @@ class Expected:
     level, palette, DVs and stat experience, and takes its species' types,
     stats, experience and moves: the moves it knows at that level, with the
     leader's or class's special move written over them as ReadTrainer
-    does."""
+    does, or swapped into place if the species already knows it."""
 
     def __init__(self, r):
         import generate_species_pool as gen
@@ -766,10 +772,18 @@ class Expected:
         moves = self.moves_at(self.level1.get(name, []), self.learnsets[self.flatten(name)], level)
         moves = [self.move[m] for m in moves] + [0] * (4 - len(moves))
         # the special move is written over a learned one but keeps its PP,
-        # as in the ordinary game; battle reloads PP from the moves
-        pp = bytes(self.pp[m] for m in moves)
+        # as in the ordinary game (battle reloads PP from the moves), unless
+        # the species knows it already: then that copy and its PP move there
+        pp = [self.pp[m] for m in moves]
         if special := self.special(f, i):
-            moves[special[0]] = special[1]
+            index, m = special
+            if m in moves:
+                j = moves.index(m)
+                moves[index], moves[j] = moves[j], moves[index]
+                pp[index], pp[j] = pp[j], pp[index]
+            else:
+                moves[index] = m
+        pp = bytes(pp)
         dvs = ordinary[27:29]
         dv = [dvs[0] >> 4, dvs[0] & 15, dvs[1] >> 4, dvs[1] & 15]  # atk def spd spc
         dv = [sum((d & 1) << (3 - n) for n, d in enumerate(dv))] + dv  # hp from the low bits

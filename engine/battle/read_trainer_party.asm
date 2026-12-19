@@ -160,11 +160,11 @@ ReadTrainer:
 	ld c, [hl] ; move index for the above pokemon
 	inc hl
 	ld d, [hl] ; move to be given
-	ld hl, wEnemyMon1Moves
-	add hl, bc ; select which move will be replaced based on c
-	ld bc, PARTYMON_STRUCT_LENGTH
-	call AddNTimes ; select the correct pokemon to modify
-	ld [hl], d ; modify the move at the given slot to be the given move
+	add a
+	add a
+	add c
+	ld e, a ; the pokemon index x 4 + the move index
+	callfar RandoGiveSpecialMove ; PureRGBnote: CHANGED: randomizer mode: writes d there, or moves a copy a themed ace knows
 ;;;;;;;;;;
 	jr .FinishUp
 .AddTeamMove
@@ -191,8 +191,9 @@ ReadTrainer:
 	;jr z, .ChampionRival
 	jr .FinishUp ; nope
 .GiveTeamMoves
-	ld a, [hl]
-	ld [wEnemyMon6Moves + 1], a ; PureRGBnote: CHANGED: elite four trainers replace their 6th pokemon's 2nd move with their special moves.
+	ld d, [hl]
+	ld e, 5 * NUM_MOVES + 1
+	callfar RandoGiveSpecialMove ; PureRGBnote: CHANGED: elite four trainers replace their 6th pokemon's 2nd move with their special moves. Randomizer mode: as LoneMoves
 	;jr .FinishUp
 ;.ChampionRival ; give moves to his team
 ; PureRGBnote: CHANGED: not necessary because champion's team already has good moves at such high level from their learnset.

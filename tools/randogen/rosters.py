@@ -509,8 +509,17 @@ def check(encounters=None, parties_text=None, objects=None):
                         got = moves_at(level1.get(sp, []), learnset(sp), lv)
                         got += ["NO_MOVE"] * (4 - len(got))
                     if s in writes:
+                        # RandoGiveSpecialMove: a species that knows the move
+                        # already has that copy swapped into place
                         index, move = writes[s]
-                        got[index] = move
+                        if move in got:
+                            j = got.index(move)
+                            got[index], got[j] = got[j], got[index]
+                        else:
+                            got[index] = move
+                    named = [x for x in got if x != "NO_MOVE"]
+                    if got[:len(named)] != named or len(set(named)) != len(named):
+                        problems.append(f"{at}: {sp} ends with a gap or a move twice: {got}")
                     if not any(moves.get(x, (0,))[0] > 0 for x in got):
                         problems.append(f"{at}: {sp} has no damaging move: {got}")
     # a Gym with any themed fight must theme all of them
