@@ -37,13 +37,14 @@ def _move_pp(rom_path: Path) -> dict[int, int]:
     return {move: rom[at + 6 * (move - 1) + 5] for move in range(1, count + 1)}
 
 
-def _expected_party(rom_path: Path, seed: str, fight_args: tuple) -> list[int]:
-    """The species the randomizer harness says this fight fields."""
+def _expected_party(rom_path: Path, seed: str, fight_args: tuple, state: str = "on") -> list[int]:
+    """The species the randomizer harness says this fight fields, in one of
+    rosters.STATES."""
     from randotest.harness import load_symbols
     from randotest.rosters import Rosters, fight
     rom = Path(rom_path).read_bytes()
     r = Rosters(rom, load_symbols(Path(rom_path).with_suffix(".sym")))
-    return [sp for sp, _, _, _ in r.mons(r.run(fight(*fight_args), "on", seed)[0])]
+    return [sp for sp, _, _, _ in r.mons(r.run(fight(*fight_args), state, seed)[0])]
 
 
 def _strong_mon(emu: Emulator, moves: tuple[str, ...]) -> None:
@@ -70,10 +71,12 @@ def _strong_mon(emu: Emulator, moves: tuple[str, ...]) -> None:
 
 
 def _enter_battle(emu: Emulator, base_sram: bytes, map_name: str, moves: tuple[str, ...],
-                  stand: tuple[int, int, Button], settle_y: int | None = None) -> None:
+                  stand: tuple[int, int, Button], settle_y: int | None = None,
+                  patch: dict | None = None) -> None:
     """Warp to map_name with NPC PP on, wait for any walk-in to stop at
-    settle_y, then from a save placed at (x, y) facing the trainer, talk and
-    wait for the first enemy Pokemon."""
+    settle_y, then from a save placed at (x, y) facing the trainer, with
+    patch's fields written into it too, talk and wait for the first enemy
+    Pokemon."""
     boot_continue(emu, base_sram)
     _strong_mon(emu, moves)
     emu.write_u8("wOptions3", emu.read_u8("wOptions3") | 1 << NPC_PP_BIT)
@@ -85,7 +88,7 @@ def _enter_battle(emu: Emulator, base_sram: bytes, map_name: str, moves: tuple[s
         emu.tick(60)
     x, y, facing = stand
     here = save_in_game(emu)
-    placed = patch_sram_main(emu.syms, here, {"wYCoord": y, "wXCoord": x})
+    placed = patch_sram_main(emu.syms, here, {"wYCoord": y, "wXCoord": x, **(patch or {})})
     emu.cold_reload(placed)
     boot_continue(emu, placed)
     face(emu, facing)
@@ -195,7 +198,38 @@ def test_lance_themed_team_and_pp(rom_path: Path, base_sram: bytes) -> None:
         assert pp == full, f"lead's PP at send-out {pp}, its moves' PP {full}"
 
 
+# Saves from each release, as test_save_compat builds them, continued into
+# Brock's fight: (name, seed, flags, format, extension, rosters state). The
+# harness state is the one whose teams these settings give: teams follow
+# TRAINERS and STARTERS only.
+SAVE_COPIES = [
+    ("ordinary", "", 0x00, 0, b"\0\0\0\0", "ordinary"),
+    ("r1_format1", "R1SEED", 0x1F, 1, b"\0\0\0\0", "no STARTERS"),
+    ("r2_format1", "R2SEED", 0x7F, 1, b"\0\0\0\0", "on"),
+    ("r3_format1", "R3FMT1", 0xFF, 1, b"\0\0\0\0", "on"),
+    ("r3_format2_shops_only", "SHOPS", 0x00, 2, b"\x01\0\0\0", "neither"),
+    ("r3_format2_trainers_off", "OFFTR", 0xEF, 2, b"\x01\0\0\0", "no TRAINERS"),
+]
+
+
+def _save_copy_test(name, seed, flags, fmt, extension, state):
+    def test(rom_path: Path, base_sram: bytes) -> None:
+        from .helpers import encode_seed_bytes
+        want = _expected_party(rom_path, seed or "AAAA", ("PEWTER_GYM", "BROCK", 1, 1), state)
+        patch = {"wRandoSeedText": encode_seed_bytes(seed) if seed else bytes(8),
+                 "wRandoFlags": flags, "wRandoSaveFormat": fmt, "wRandoExtension": extension}
+        with Emulator(rom_path) as emu:
+            _enter_battle(emu, base_sram, "PEWTER_GYM", ("GROWL",), (4, 2, Button.UP), patch=patch)
+            assert emu.read_u8("wRandoFlags") == flags
+            count = emu.read_u8("wEnemyPartyCount")
+            got = list(emu.read_block("wEnemyPartySpecies", count))
+            assert got == want, f"Brock fields {got}, harness ({state}) says {want}"
+    test.__name__ = f"test_save_{name}_to_brock"
+    test.__doc__ = f"A {name} save continued beside Brock fields his {state} team."
+    return test
+
+
 TESTS = [
     test_brock_themed_team_and_pp,
     test_lance_themed_team_and_pp,
-]
+] + [_save_copy_test(*copy) for copy in SAVE_COPIES]
