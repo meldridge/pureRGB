@@ -32,7 +32,8 @@ PARTY_LENGTH = 6
 # theme: the default type the team is built on; rule: "all" (every slot, the
 # default) or "core" (the ace and at least three slots, the rest support).
 # leader: the wGymLeaderNo its script sets, if any (LoneMoves 1-8).
-# starter: whose starter sits in the party, "rival" or "oak" (his remaining ball).
+# starter: whose starter sits in the party, "rival" or "oak" (his remaining ball);
+# that slot must be KEEP. keep: other slots every option must KEEP.
 # keys: map, class, party number, and the party as reviewed.
 # An option is a tuple of slots, or {"slots": ..., "moves": {slot: four moves}},
 # with "unlearnable": a reason, if authored moves aren't all learnable.
@@ -59,7 +60,7 @@ ENCOUNTERS = [
          ("VICTREEBEL", "SEADRA", "CHARIZARD", "DRAGONAIR", "GYARADOS", KEEP),
          ("AERODACTYL", "VICTREEBEL", "DRAGONAIR", "SEADRA", "CHARIZARD", KEEP),
      ]},
-    {"id": 4, "name": "Champion", "theme": None, "starter": "rival",
+    {"id": 4, "name": "Champion", "theme": None, "starter": "rival", "keep": (0,),
      "keys": [("CHAMPIONS_ROOM", "RIVAL3", 1,
                "$FD, ELITE_FOUR_RIVAL1_MOVESET, 69, ARTICUNO, 68, ALAKAZAM, 68, RHYDON, "
                "68, EXEGGUTOR, 69, SNORLAX, 72, CHARIZARD"),
@@ -412,6 +413,8 @@ def check(encounters=None, parties_text=None, objects=None):
     parties = parse_parties(parties_text)
     lone, team = parse_special_moves()
     maps = map_sources(objects)
+    legendaries = {re.search(r"db\s+DEX_(\w+)", files[d].read_text()).group(1)
+                   for d in gen.LEGENDARY_DEX if d in files}
 
     def learnset(sp):
         return learnsets.get(sp, learnsets.get(sp.replace("_", ""), []))
@@ -427,6 +430,9 @@ def check(encounters=None, parties_text=None, objects=None):
         ids.add(enc["id"])
         if not 0 < len(enc["options"]) < 256:
             problems.append(f"{where}: {len(enc['options'])} options, not 1-255")
+        shapes = [repr(option(o)) for o in enc["options"]]
+        if len(set(shapes)) != len(shapes):
+            problems.append(f"{where}: the same option twice")
         for m, cls, number, reviewed in enc["keys"]:
             k = (m, cls, number)
             fight = f"{where} {m} {cls} {number}"
@@ -466,6 +472,17 @@ def check(encounters=None, parties_text=None, objects=None):
                 if len(slots) != len(party.mons):
                     problems.append(f"{fight} option {n}: {len(slots)} slots for {len(party.mons)}")
                     continue
+                if set(o["moves"]) - set(range(len(slots))):
+                    # RandoRestoreKeptMoves would write past the sixth Pokemon
+                    problems.append(f"{fight} option {n}: authored moves for slots "
+                                    f"{sorted(set(o['moves']) - set(range(len(slots))))}, "
+                                    f"outside the party's {len(slots)}")
+                # the rival's and Oak's starter follows STARTERS, not the lineup;
+                # "keep" lists any other slot the fight's story needs
+                starter = {"rival": len(slots) - 1, "oak": 4}.get(enc.get("starter"))
+                for s in sorted({starter} - {None} | set(enc.get("keep", ()))):
+                    if s < len(slots) and slots[s] is not KEEP:
+                        problems.append(f"{fight} option {n} slot {s + 1}: must be KEEP")
                 final = [sp or orig for sp, (_, orig) in zip(slots, party.mons)]
                 theme = enc.get("theme")
                 typed = [theme in types.get(sp, ()) for sp in final]
@@ -484,7 +501,7 @@ def check(encounters=None, parties_text=None, objects=None):
                         if s in o["moves"]:
                             problems.append(f"{at}: authored moves on a kept slot")
                         continue
-                    if sp not in types:
+                    if sp not in types or sp in legendaries:
                         problems.append(f"{at}: {sp} is no ordinary species")
                         continue
                     first = reach(sp)  # a level, or "stone"/"trade": those fit any level
@@ -522,6 +539,26 @@ def check(encounters=None, parties_text=None, objects=None):
                         problems.append(f"{at}: {sp} ends with a gap or a move twice: {got}")
                     if not any(moves.get(x, (0,))[0] > 0 for x in got):
                         problems.append(f"{at}: {sp} has no damaging move: {got}")
+    # leader numbers match what the maps' scripts set: the last `ld a, N`
+    # within four lines before `ld [wGymLeaderNo], a` or the Elite Four's
+    # shared handler
+    for m in {k[0] for k in keys}:
+        source = maps.get(m.replace("_", "").lower())
+        lines = source[1].splitlines() if source else []
+        scripted = set()
+        for i, line in enumerate(lines):
+            if not re.search(r"ld \[wGymLeaderNo\], a|EliteFourTalkToTrainer", line):
+                continue
+            for back in reversed(lines[max(0, i - 4):i]):
+                if got := re.match(r"\s*ld a, (\$[0-9A-Fa-f]+|\d+)\s*(;.*)?$", back):
+                    n = got.group(1)
+                    scripted.add(int(n[1:], 16) if n.startswith("$") else int(n))
+                    break
+        declared = {enc["leader"] for enc in encounters
+                    if "leader" in enc and any(k[0] == m for k in enc["keys"])}
+        if declared != scripted:
+            problems.append(f"{m}: encounters give leader {sorted(declared)}, "
+                            f"its script sets {sorted(scripted)}")
     # a Gym with any themed fight must theme all of them
     for m in {k[0] for k in keys if k[0].endswith("_GYM")}:
         source = maps.get(m.replace("_", "").lower())

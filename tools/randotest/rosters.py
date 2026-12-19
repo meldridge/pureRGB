@@ -556,6 +556,36 @@ def generator_test(check):
         ("authored moves with a gap",
          {"encounters": edited(lance_moves(("RAZOR_LEAF", "NO_MOVE", "SLAM", "NO_MOVE")))},
          "authored moves must be 1-4 known moves"),
+        ("authored moves with one twice",
+         {"encounters": edited(lance_moves(("RAZOR_LEAF", "RAZOR_LEAF", "SLUDGE", "NO_MOVE")))},
+         "VICTREEBEL ends with a gap or a move twice"),
+        ("authored moves past the sixth Pokemon",
+         {"encounters": edited(lambda e: by_name(e, "Lance")["options"].__setitem__(0, {
+             "slots": (None, None, None, "VICTREEBEL", None, None),
+             "moves": {3: ("RAZOR_LEAF", "NO_MOVE", "NO_MOVE", "NO_MOVE"),
+                       6: ("RAZOR_LEAF", "NO_MOVE", "NO_MOVE", "NO_MOVE")}}))},
+         "authored moves for slots [6]"),
+        ("a special move leaving a gap",  # Bide goes to Brock's ace's third move
+         {"encounters": edited(lambda e: by_name(e, "Brock")["options"].append(("GEODUDE", "DITTO")))},
+         "DITTO ends with a gap or a move twice"),
+        ("a legendary",
+         {"encounters": edited(lambda e: by_name(e, "Champion")["options"].append(
+             (None, "MEWTWO", "RHYDON", "EXEGGUTOR", "SNORLAX", None)))},
+         "MEWTWO is no ordinary species"),
+        ("a change to the Champion's bird",
+         {"encounters": edited(lambda e: by_name(e, "Champion")["options"].append(
+             ("PIDGEOT", "ALAKAZAM", "RHYDON", "EXEGGUTOR", "SNORLAX", None)))},
+         "slot 1: must be KEEP"),
+        ("a change to the rival's starter",
+         {"encounters": edited(lambda e: by_name(e, "Champion")["options"].append(
+             (None, "ALAKAZAM", "RHYDON", "EXEGGUTOR", "SNORLAX", "RATICATE")))},
+         "slot 6: must be KEEP"),
+        ("the same option twice",
+         {"encounters": edited(lambda e: by_name(e, "Brock")["options"].append(("GEODUDE", "ONIX")))},
+         "the same option twice"),
+        ("a leader number the script doesn't set",
+         {"encounters": edited(lambda e: by_name(e, "Brock").update(leader=2))},
+         "PEWTER_GYM: encounters give leader [2], its script sets [1]"),
     ]
     for label, args, expected in cases:
         problems = source.check(**args)
