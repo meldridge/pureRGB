@@ -72,6 +72,29 @@ Everything below is a change to an upstream file. Test groups are
 | `constants/script_constants.asm` `TRADE_FOR_*`, `scripts/*` | `TRADE_REQUEST_SOURCES` | Each pool belongs to the trader whose script starts that trade | trades, `tools/check_reachability.py` |
 | `data/text/text_7.asm` | `_AfterTradeNeutral2Text`, `_AfterTradeNeutral3Text` | | trades (`after_trade_text`) |
 
+## Conventions inside the fork
+
+- **Placement:** logic lives in `engine/randomizer/`, tables in
+  `data/randomizer/`, all in ROM bank $3D. Upstream files get only thin calls
+  marked `PureRGBnote`. Routines that touch save RAM switch it on and off
+  themselves with `RandoSramOn` and `RandoSramOff`.
+- **Save RAM holds a cache only.** `sRandoCacheKey` through `sRandoScratchEnd`
+  in SRAM bank 0 hold results derived from the seed, never choices. The
+  saved choices are `wRandoSeedText`, `wRandoFlags` and the format bytes in
+  the main save. `EnsureSpeciesMap` rebuilds the tables when the key (seed,
+  `RANDO_GEN_VERSION`, `RANDO_DATA_FINGERPRINT`) doesn't match. It
+  invalidates the key before rebuilding and publishes it last, so an
+  interrupted rebuild is redone.
+- **One stream per feature.** `RandoSeedStream` folds the seed afresh for each
+  `RANDO_STREAM_*` id, so changing how one feature draws leaves the others as
+  they were. Released streams are pinned by the replay tests: changing one
+  changes released seeds.
+- **Keyed rolls:** the generator is linear over XOR, so XORing a key into the
+  state and then drawing a fixed number of times only shifts every key's draw
+  by the same amount. One key's result then predicts the rest. Vary the
+  number of draws by the key instead, as `RandoSelectRoster` does. Pickups,
+  shops and trades still use the XOR form, which their released seeds fix.
+
 ## Data the tools read from upstream files
 
 `tools/generate_species_pool.py`, `tools/rando_shops.py`, `tools/randogen/`
