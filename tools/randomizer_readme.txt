@@ -19,7 +19,7 @@ PLAYING
    TRAINERS  trainers' teams. Most trainers get random Pokemon. Each
              gym's leader and trainers, the ELITE FOUR, the CHAMPION,
              GIOVANNI, PROF.OAK and the CHIEF instead field one of a
-             few hand-picked teams, at their usual levels: a gym's
+             few predefined teams, at their usual levels: a gym's
              teams are all of its type, the ELITE FOUR's mostly of
              theirs. Leaders keep their signature moves. The CHAMP
              ARENA, training sessions and the METRONOME gambler on
