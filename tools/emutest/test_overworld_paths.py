@@ -6,12 +6,15 @@ from pathlib import Path
 
 from .emulator import Button, Emulator
 from .helpers import (
+    Watch,
     boot_continue,
     event_id,
     face,
     give_party_mon,
     item_id,
     map_id,
+    mon_name,
+    rando_species,
     read_bag_items,
     set_bag_items,
     set_coins,
@@ -128,7 +131,10 @@ def test_route16_snorlax(rom_path: Path, base_sram: bytes) -> None:
             desc="Route 16 Snorlax battle start",
         )
         assert emu.read_u8("wIsInBattle") == 1, "Expected wild/static battle (wIsInBattle == 1)"
-        assert emu.read_u8("wEnemyMonSpecies") != 0
+        # story battles keep their species (STATIC in the readme)
+        want = rando_species(rom_path, "static", "SNORLAX")
+        assert want == species_id("SNORLAX"), f"harness remaps Snorlax to {mon_name(want)}"
+        assert emu.read_u8("wEnemyMonSpecies") == want
 
 
 def test_fighting_dojo_hitmonchan_ball(rom_path: Path, base_sram: bytes) -> None:
@@ -159,14 +165,16 @@ def test_fighting_dojo_hitmonchan_ball(rom_path: Path, base_sram: bytes) -> None
             gap=14,
             desc="exit Hitmonchan Pokedex preview",
         )
-        emu.press_until(
+        want = rando_species(rom_path, "gift", "HITMONCHAN")
+        assert want != species_id("HITMONCHAN"), "seed ABCD should change the Hitmonchan gift"
+        watch = Watch(emu, f"{mon_name(want)}?", "dojo_hitmonchan_offer")  # "You want the / NAME?"
+        watch.press_until(
             Button.A,
             lambda e: "YES" in e.screen_text() and "NO" in e.screen_text(),
             max_presses=30,
-            hold=6,
-            gap=12,
             desc="Hitmonchan ball YES/NO prompt",
         )
+        assert watch.seen, f"the offer doesn't name {mon_name(want)}:\n{emu.screen_text()}"
         emu.press(Button.A, hold=6, gap=12)  # YES -> accept gift
         emu.press_until(
             Button.B,
@@ -181,7 +189,8 @@ def test_fighting_dojo_hitmonchan_ball(rom_path: Path, base_sram: bytes) -> None
             emu.press(Button.B, hold=4, gap=10)
         emu.tick(45)
         assert emu.read_u8("wPartyCount") == 2
-        assert emu.read_u8("wPartySpecies") != 0
+        got = emu.read_block("wPartySpecies", 2)[1]
+        assert got == want, f"got {mon_name(got)}, harness says {mon_name(want)}"
         emu.check_map_header()
 
 
@@ -278,24 +287,26 @@ def test_celadon_hotel_lapras(rom_path: Path, base_sram: bytes) -> None:
         walk_to(emu, 5, 4, y_first=True)
         face(emu, Button.UP)
 
+        want = rando_species(rom_path, "gift", "LAPRAS")
+        assert want != species_id("LAPRAS"), "seed ABCD should change the Lapras gift"
         emu.press(Button.A, hold=6, gap=12)
         # Advance intro text -> GivePokemonCommon -> decline nickname (B) -> RandoLaprasDescriptionText
-        emu.press_until(
+        watch = Watch(emu, f"It's {mon_name(want)}!", "celadon_hotel_lapras_description")
+        watch.press_until(
             Button.B,
             lambda e: e.read_u8("wPartyCount") == 2,
             max_presses=40,
-            hold=6,
-            gap=12,
             desc="Celadon Hotel Lapras added to party",
         )
-        emu.press_until(
+        watch.press_until(
             Button.B,
             lambda e: e.get_event(got_lapras),
             max_presses=40,
-            hold=6,
-            gap=12,
             desc="EVENT_GOT_LAPRAS_EARLY set",
         )
+        assert watch.seen, f"the description doesn't name {mon_name(want)}"
+        got = emu.read_block("wPartySpecies", 2)[1]
+        assert got == want, f"got {mon_name(got)}, harness says {mon_name(want)}"
         # Let the Silph worker's exit animation finish cleanly
         for _ in range(25):
             emu.press(Button.B, hold=4, gap=12)

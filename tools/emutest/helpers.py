@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -279,6 +281,134 @@ def boot_continue(emu: Emulator, sram: bytes) -> None:
     emu.check_map_header()
 
 
+def map_file(map_const: str) -> str:
+    """The map's file name, as data/maps/objects and scripts use it."""
+    for path in (ROOT / "data/maps/headers").glob("*.asm"):
+        m = re.search(r"map_header\s+(\w+),\s*(\w+),", path.read_text())
+        if m and m.group(2) == map_const:
+            return m.group(1)
+    raise KeyError(map_const)
+
+
+def settle(emu: Emulator) -> None:
+    """Wait out any walk-in: the player stays put and nothing drives the pad."""
+    last, still = None, 0
+    for _ in range(60):
+        emu.tick(30)
+        here = emu.player_pos()
+        idle = emu.read_u8("wSimulatedJoypadStatesIndex") == 0
+        still = still + 1 if here == last and idle else 0
+        last = here
+        if still >= 3:
+            return
+    raise TimeoutError(f"player never settled on map 0x{emu.cur_map():02X}")
+
+
+def place_sprites(emu: Emulator) -> None:
+    """The save keeps each sprite's screen position for where the player
+    was saved; collisions and trainers' sight use them. Recompute them for
+    where the save was moved to, as the game would have them there."""
+    y, x = emu.player_pos()
+    data1, data2 = emu.syms.addr("wSpriteStateData1"), emu.syms.addr("wSpriteStateData2")
+    for i in range(1, 16):
+        if not emu.read_u8(data1 + 16 * i):  # no picture: no sprite
+            continue
+        map_y = emu.read_u8(data2 + 16 * i + 4) - 4
+        map_x = emu.read_u8(data2 + 16 * i + 5) - 4
+        emu.write_u8(data1 + 16 * i + 4, 60 + 16 * (map_y - y))  # the player's at (60, 64)
+        emu.write_u8(data1 + 16 * i + 6, 64 + 16 * (map_x - x))
+
+
+def stand_at(emu: Emulator, sram: bytes, map_name: str, x: int, y: int, *,
+             setup=None, patch: dict | None = None) -> None:
+    """Continue sram on map_name at (x, y): warp there, let any walk-in
+    finish, run setup(emu), save, move the save to (x, y) with patch's
+    fields too, and continue it. Reaches a tile without a route to it."""
+    boot_continue(emu, sram)
+    emu.write_u8("wRepelRemainingSteps", 200)
+    emu.warp_to(map_id(map_name), warp_id=0)
+    settle(emu)
+    if setup is not None:
+        setup(emu)
+    # where the map view and block stand for (x, y), as a warp there sets them
+    # (event_displacement in macros/coords.asm); tile collisions and signs use them
+    width = emu.read_u8("wCurMapWidth")
+    view = emu.syms.addr("wOverworldMap") + 7 + width + (width + 6) * (y >> 1) + (x >> 1)
+    placed = patch_sram_main(emu.syms, save_in_game(emu), {
+        "wYCoord": y, "wXCoord": x, "wYBlockCoord": y & 1, "wXBlockCoord": x & 1,
+        "wCurrentTileBlockMapViewPointer": view.to_bytes(2, "little"), **(patch or {})})
+    emu.cold_reload(placed)
+    # boot_continue, with the sprites placed before any trainer looks
+    advance_to_main_menu(emu, expect="CONTINUE")
+    emu.press_until(Button.A, lambda e: e.in_game(), max_presses=80, hold=6, gap=10,
+                    desc="CONTINUE into overworld")
+    place_sprites(emu)
+    emu.tick(45)
+    emu.check_map_header()
+
+
+def beat_map_trainers(emu: Emulator, map_const: str) -> None:
+    """Mark every trainer in the map's trainer headers beaten."""
+    script = (ROOT / f"scripts/{map_file(map_const)}.asm").read_text()
+    for event in re.findall(r"^\s*trainer (EVENT_\w+)", script, re.M):
+        emu.set_event(event_id(event))
+
+
+def review_shot(emu: Emulator, name: str) -> None:
+    """With EMUTEST_SHOTS set, save the screen as <dir>/<rom>/<name>.png for
+    reviewing by eye."""
+    out = os.environ.get("EMUTEST_SHOTS")
+    if out:
+        emu.screenshot(Path(out) / Path(emu.rom_path).stem / f"{name}.png")
+
+
+def rando_species(rom_path: Path | str, category: str, name: str, seed: str = "ABCD") -> int:
+    """The species seed gives category's (gift, static, ...) original name,
+    as the randomizer harness works it out from the ROM."""
+    import sys
+    if str(ROOT / "tools") not in sys.path:
+        sys.path.insert(0, str(ROOT / "tools"))
+    from randotest.harness import category_lookup, load_symbols, primed
+    syms = load_symbols(Path(rom_path).with_suffix(".sym"))
+    cpu = primed(Path(rom_path).read_bytes(), syms, seed)
+    return category_lookup(cpu, syms, category, species_id(name))
+
+
+@lru_cache(maxsize=1)
+def _mon_names() -> list[str]:
+    text = (ROOT / "data/pokemon/names.asm").read_text()
+    return re.findall(r'dname "([^"]*)"', text)
+
+
+def mon_name(species: int) -> str:
+    """A species' name as screen_text shows it."""
+    return _mon_names()[species - 1]
+
+
+class Watch:
+    """Press buttons until something holds, noting whether the screen
+    showed text on the way, and saving (review_shot) the first that did."""
+
+    def __init__(self, emu: Emulator, text: str, shot: str):
+        self.emu, self.text, self.shot, self.seen = emu, text, shot, False
+
+    def look(self) -> None:
+        if not self.seen and self.text in self.emu.screen_text():
+            self.seen = True
+            if os.environ.get("EMUTEST_SHOTS"):
+                self.emu.tick(60)  # let the line finish printing; text waits for a button
+            review_shot(self.emu, self.shot)
+
+    def press_until(self, btn: Button, predicate, *, max_presses: int = 60, desc: str) -> None:
+        for _ in range(max_presses):
+            self.look()
+            if predicate(self.emu):
+                return
+            self.emu.press(btn, hold=6, gap=12)
+            self.look()
+        assert predicate(self.emu), f"timed out waiting for {desc}"
+
+
 def walk_steps(emu: Emulator, steps: int = 60) -> None:
     """Walk a square pattern matching romtest.c (3 steps per direction)."""
     dirs = (Button.UP, Button.RIGHT, Button.DOWN, Button.LEFT)
@@ -320,9 +450,20 @@ def walk_to(
     )
 
 
-def face(emu: Emulator, direction: Button) -> None:
-    """Turn the player to face direction (or verify facing)."""
-    emu.press(direction, hold=6, gap=10)
+def face(emu: Emulator, direction: Button, *, strict: bool = True) -> None:
+    """Turn the player to face direction, toward something that blocks the
+    way (or the press walks there); a press just after loading can go
+    unseen, so press until the player faces it. With strict off, give up
+    quietly: a trainer who has seen the player holds the pad."""
+    text = (ROOT / "constants/sprite_data_constants.asm").read_text()
+    facing = {name: int(v, 16) for name, v in re.findall(r"const SPRITE_FACING_(\w+)\s*;\s*\$([0-9A-F]+)", text)}
+    want = facing[direction.name]
+    for _ in range(5):
+        emu.press(direction, hold=6, gap=10)
+        if emu.read_u8("wSpritePlayerStateData1FacingDirection") == want:
+            return
+    if strict:
+        raise AssertionError(f"player won't face {direction.name}")
 
 
 # --- Direct WRAM state setup helpers (for reaching mid/late-game UI) ------

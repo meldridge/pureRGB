@@ -4,6 +4,7 @@
 Usage:
     tools/romtest/build.sh
     python3 tools/test_emulator.py [pokered.gbc] [--filter NAME] [--jobs N] [--artifacts-dir DIR]
+        [--sweep [--sweep-seeds A,B]] [--upstream-rom ROM] [--shots DIR]
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ if str(ROOT) not in sys.path:
 from tools.emutest.emulator import _default_lib_path, set_failure_artifact_target
 from tools.emutest.helpers import make_base_save
 from tools.emutest.smoke_new_game import run_fault_injection_checks
+from tools.emutest.test_gifts import TESTS as GIFT_TESTS
 from tools.emutest.test_overworld_paths import TESTS as OVERWORLD_TESTS
 from tools.emutest.test_themed_battles import TESTS as THEMED_TESTS
 from tools.emutest.test_save_compat import TESTS as SAVE_COMPAT_TESTS
@@ -41,8 +43,14 @@ def _all_tests():
         ("ui", UI_MENU_TESTS),
         ("overworld", OVERWORLD_TESTS),
         ("themed", THEMED_TESTS),
+        ("gifts", GIFT_TESTS),
         ("harness", [_test_fault_injection]),
     ]
+    from tools.emutest.test_upstream_save import TESTS as UPSTREAM_TESTS
+    groups.append(("upstream", UPSTREAM_TESTS))
+    if os.environ.get("EMUTEST_SWEEP"):
+        from tools.emutest.test_fight_sweep import TESTS as SWEEP_TESTS
+        groups.append(("sweep", SWEEP_TESTS))
     out = []
     for group, fns in groups:
         for fn in fns:
@@ -126,7 +134,36 @@ def main() -> int:
         action="store_true",
         help="Run tools/romtest/build.sh if libromtest is not built yet",
     )
+    parser.add_argument(
+        "--sweep",
+        action="store_true",
+        help="Also enter and win every R4 themed fight (slow; see test_fight_sweep.py)",
+    )
+    parser.add_argument(
+        "--sweep-seeds",
+        default="ABCD",
+        help="Comma-separated seeds for --sweep (default: ABCD)",
+    )
+    parser.add_argument(
+        "--shots",
+        default=None,
+        help="Save screenshots for checking by eye under this directory: each enemy "
+        "Pokemon in --sweep fights, and each line naming a gift",
+    )
+    parser.add_argument(
+        "--upstream-rom",
+        default=None,
+        help="Unmodified Pure RGB ROM (same colour, .sym beside it): also continue its save here",
+    )
     args = parser.parse_args()
+    # workers inherit these, and build the same test list from them
+    if args.upstream_rom:
+        os.environ["EMUTEST_UPSTREAM_ROM"] = str(Path(args.upstream_rom).resolve())
+    if args.sweep:
+        os.environ["EMUTEST_SWEEP"] = "1"
+        os.environ["EMUTEST_SWEEP_SEEDS"] = args.sweep_seeds
+    if args.shots:
+        os.environ["EMUTEST_SHOTS"] = str(Path(args.shots).resolve())
 
     rom_path = Path(args.rom).resolve()
     if not rom_path.is_file():
