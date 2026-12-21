@@ -29,11 +29,26 @@ python3 tools/test_emulator.py pokered.gbc           # full-ROM headless emulato
 Run `test_randomizer.py` and `test_emulator.py` against all three colours
 (`pokered.gbc`, `pokeblue.gbc`, `pokegreen.gbc`) before finishing ROM changes.
 
+Before a release, and after changing trainer teams, also run the slow checks:
+
+```sh
+# enter and win every themed fight; these seeds field every option of every fight
+python3 tools/test_emulator.py pokered.gbc --sweep \
+    --sweep-seeds AAAA,GREEN,B,ZZZZZZZZ,SEED1,PEWTER,LANCE,Q7,OPT2,OPT3,OPT4,OPT8,OPT11
+# continue a save from unmodified Pure RGB
+python3 tools/test_emulator.py pokered.gbc --upstream-rom <unmodified pokered.gbc>
+```
+
+`--sweep` takes about 35 s per seed per colour. The seeds are
+`VARIETY_SEEDS` and `OPTION_SEEDS` in `tools/randotest/rosters.py`. `--upstream-rom` needs a ROM built from
+`git merge-base randomizer master`. `--shots DIR` saves screenshots of each
+enemy Pokemon and of each line naming a gift, for checking by eye.
+
 ## Repo layout
 
 - `engine/randomizer/`, `data/randomizer/` — randomizer Z80/SM83 assembly and generated tables.
 - `tools/randogen/` — generators (`generate_species_pool.py`, `rosters.py`, `matchups.py`, `items.py`).
-- `tools/randotest/` — routine-level checks (`harness.py`, `binjgb_cpu.py`, and the 8 test groups).
+- `tools/randotest/` — routine-level checks (`harness.py`, `binjgb_cpu.py`, and the 9 test groups).
 - `tools/romtest/` — `build.sh` and `libromtest.c` wrapping pinned `binjgb` (never vendored).
 - `tools/emutest/` — Python `ctypes` headless emulator driver and full-ROM scenarios.
 
